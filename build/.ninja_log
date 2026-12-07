@@ -1,0 +1,5 @@
+# ninja log v7
+0	978	1796671880730347214	CMakeFiles/tripsplit.dir/main.cc.o	68e3e4862f8e04b8
+1	984	1796671880730609716	test/CMakeFiles/tripsplit_test.dir/test_main.cc.o	8f87b6036582c4a0
+981	1031	1796671881710795302	tripsplit	e553aafa20b4e1be
+985	1031	1796671881714639787	test/tripsplit_test	c415fe2020c4409d
