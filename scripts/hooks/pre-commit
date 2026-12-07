@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+IFS='
+'
+set -f
+
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACM -- '*.cc' '*.h' ':!models/**')"
+[ -z "$STAGED_FILES" ] && { echo "ℹ️  No staged C++ files."; exit 0; }
+
+PARTIAL_FILES="$(git diff --name-only -- $STAGED_FILES)"
+if [ -n "$PARTIAL_FILES" ]; then
+    echo "❌ Files with staged and unstaged changes:"
+    echo "$PARTIAL_FILES" | sed 's/^/   - /'
+    exit 1
+fi
+
+echo "🎨 clang-format on staged files..."
+clang-format -i $STAGED_FILES
+git add -- $STAGED_FILES
+echo "✅ clang-format passed."

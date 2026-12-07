@@ -1,0 +1,20 @@
+BasedOnStyle: LLVM
+Standard: c++20
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+InsertBraces: true
+PointerAlignment: Left
+InsertNewlineAtEOF: true
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<[a-z_]+>$'          # std
+    Priority: 1
+  - Regex: '^<(drogon|trantor|json)/'
+    Priority: 2
+  - Regex: '.*'                   # proyecto
+    Priority: 3
