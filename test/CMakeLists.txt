@@ -1,14 +1,8 @@
-cmake_minimum_required(VERSION 3.20)
-project(tripsplit_test CXX)
+file(GLOB_RECURSE TEST_SRC CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.cc)
 
-add_executable(${PROJECT_NAME} test_main.cc)
+add_executable(tripsplit_test ${TEST_SRC})
+target_include_directories(tripsplit_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(tripsplit_test PRIVATE tripsplit_core)
+target_compile_options(tripsplit_test PRIVATE -Wall -Wextra -Wpedantic)
 
-# ##############################################################################
-# If you include the drogon source code locally in your project, use this method
-# to add drogon 
-# target_link_libraries(${PROJECT_NAME} PRIVATE drogon)
-#
-# and comment out the following lines
-target_link_libraries(${PROJECT_NAME} PRIVATE Drogon::Drogon)
-
-ParseAndAddDrogonTests(${PROJECT_NAME})
+ParseAndAddDrogonTests(tripsplit_test)

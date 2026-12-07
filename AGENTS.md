@@ -39,6 +39,7 @@
 - Use cases are tested with `*Spy` repositories from `test/mocks/`, without a database or HTTP server. Spies record call counts and allow injecting errors.
 - Do not build or run tests unless explicitly asked; when finishing a change, list the relevant tests.
 - Do not modify unrelated files.
+- `DROGON_TEST` cases must be at global scope, never inside a namespace (Drogon finds them by class name). Helpers go in an anonymous namespace above them.
 
 ## Project conventions
 
