@@ -15,6 +15,7 @@ public:
     // Stubbed Data
     std::string stubbedId = "trip-1";
     std::chrono::sys_seconds stubbedCreatedAt{};
+    std::vector<Trip> stubbedTrips;
 
     // Error Injection
     std::optional<std::runtime_error> errorToThrow;
@@ -22,6 +23,9 @@ public:
     // Call Counts
     int createCallCount = 0;
     std::optional<NewTrip> lastCreatedTrip;
+    int findAllCallCount = 0;
+    int findByIdCallCount = 0;
+    std::optional<std::string> lastFoundTripId;
 
     // TripRepository
     drogon::Task<Trip> create(NewTrip newTrip) override {
@@ -40,6 +44,33 @@ public:
             .endDate = newTrip.endDate,
             .createdAt = stubbedCreatedAt,
         };
+    }
+
+    drogon::Task<std::vector<Trip>> findAll() override {
+        ++findAllCallCount;
+
+        if (errorToThrow) {
+            throw *errorToThrow;
+        }
+
+        co_return stubbedTrips;
+    }
+
+    drogon::Task<std::optional<Trip>> findById(std::string tripId) override {
+        ++findByIdCallCount;
+        lastFoundTripId = tripId;
+
+        if (errorToThrow) {
+            throw *errorToThrow;
+        }
+
+        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
+
+        if (match == stubbedTrips.end()) {
+            co_return std::nullopt;
+        }
+
+        co_return *match;
     }
 };
 

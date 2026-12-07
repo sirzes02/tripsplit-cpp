@@ -1,6 +1,5 @@
 #include "features/trips/domain/usecases/CreateTripUseCase.h"
 
-#include <chrono>
 #include <memory>
 #include <stdexcept>
 
@@ -8,14 +7,16 @@
 #include <drogon/utils/coroutine.h>
 
 #include "shared/errors/ValidationError.h"
+#include "support/TripTestData.h"
 #include "test/mocks/TripRepositorySpy.h"
 
 namespace {
 
 using tripsplit::shared::ValidationError;
 using tripsplit::trips::CreateTripUseCase;
-using tripsplit::trips::NewTrip;
 using tripsplit::trips::TripRepositorySpy;
+using tripsplit::trips::testdata::date;
+using tripsplit::trips::testdata::makeNewTrip;
 
 // SUT Factory
 
@@ -28,19 +29,6 @@ Sut makeSut() {
     auto repository = std::make_shared<TripRepositorySpy>();
 
     return Sut{repository, CreateTripUseCase(repository)};
-}
-
-std::chrono::year_month_day date(int year, unsigned month, unsigned day) {
-    return std::chrono::year_month_day{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{day}};
-}
-
-NewTrip makeNewTrip() {
-    return NewTrip{
-        .name = "Cartagena",
-        .destination = "Colombia",
-        .startDate = date(2027, 1, 10),
-        .endDate = date(2027, 1, 15),
-    };
 }
 
 } // namespace

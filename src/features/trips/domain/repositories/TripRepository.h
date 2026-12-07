@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+#include <vector>
+
 #include <drogon/utils/coroutine.h>
 
 #include "features/trips/domain/models/NewTrip.h"
@@ -12,6 +15,8 @@ public:
     virtual ~TripRepository() = default;
 
     virtual drogon::Task<Trip> create(NewTrip newTrip) = 0;
+    virtual drogon::Task<std::vector<Trip>> findAll() = 0;
+    virtual drogon::Task<std::optional<Trip>> findById(std::string tripId) = 0;
 };
 
 } // namespace tripsplit::trips

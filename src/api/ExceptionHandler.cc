@@ -4,6 +4,7 @@
 
 #include <trantor/utils/Logger.h>
 
+#include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
 
 namespace tripsplit::api {
@@ -28,6 +29,11 @@ void handleException(const std::exception& exception, const drogon::HttpRequestP
                      std::function<void(const drogon::HttpResponsePtr&)>&& callback) {
     if (const auto* error = dynamic_cast<const shared::ValidationError*>(&exception)) {
         callback(makeErrorResponse(drogon::k400BadRequest, error->code(), error->what()));
+        return;
+    }
+
+    if (const auto* error = dynamic_cast<const shared::NotFoundError*>(&exception)) {
+        callback(makeErrorResponse(drogon::k404NotFound, error->code(), error->what()));
         return;
     }
 
