@@ -62,7 +62,7 @@ The build uses `-Wall -Wextra -Wpedantic`; code must compile without warnings.
 Each feature lives in `src/features/<feature>/` and is split into three layers:
 
 - `domain`: models, repository interfaces and use cases. Pure C++, no Drogon includes.
-- `data`: `Postgres*Repository` implementations and mappers on top of the Drogon ORM.
+- `data`: `Sqlite*Repository` implementations and mappers on top of the Drogon ORM.
 - `api`: controllers and DTOs that translate between JSON and the domain.
 
 `AppDependencies` (`src/app/`) builds repositories and use cases once. `main.cc` creates the

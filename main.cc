@@ -1,11 +1,18 @@
+#include <memory>
+
 #include <drogon/drogon.h>
+
+#include "api/ExceptionHandler.h"
+#include "app/AppDependencies.h"
+#include "features/trips/api/controllers/TripsController.h"
 int main() {
-    // Set HTTP listener address and port
-    drogon::app().addListener("0.0.0.0", 5555);
-    // Load config file
-    // drogon::app().loadConfigFile("../config.json");
-    // drogon::app().loadConfigFile("../config.yaml");
-    // Run HTTP framework,the method will block in the internal event loop
+    drogon::app().loadConfigFile("config.json");
+
+    const tripsplit::app::AppDependencies dependencies;
+    drogon::app().registerController(
+        std::make_shared<tripsplit::trips::TripsController>(dependencies.createTripUseCase()));
+    drogon::app().setExceptionHandler(tripsplit::api::handleException);
+
     drogon::app().run();
     return 0;
 }
