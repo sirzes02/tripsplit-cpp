@@ -54,10 +54,12 @@
 
 - Named `<Feature>Controller`, routes under `/api/v1/<feature>`.
 - Error body: `{ "error": { "code": "...", "message": "..." } }`.
+- Every route is documented and tested in `hurl/<feature>/` (happy path in `crud.hurl`, errors in `errors.hurl`). Add or update those requests in the same change as the route.
 
 ## Build workflow
 
 - Configure: `cmake -S . -B build -G Ninja` · Build: `cmake --build build` · Tests: `./build/test/tripsplit_test`
+- API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
 - Format: `./format.sh`.
 
 ## Token usage

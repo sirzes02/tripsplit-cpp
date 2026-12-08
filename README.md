@@ -7,8 +7,10 @@ TripSplit API is the C++ backend for TripSplit, built with [Drogon](https://gith
 Install the tools used by the project:
 
 ```sh
-brew install drogon cmake ninja clang-format
+brew install drogon cmake ninja clang-format hurl
 ```
+
+On Windows, see [Windows](#windows).
 
 After cloning the repository, run this once from the project directory to enable the shared git hooks:
 
@@ -42,6 +44,16 @@ For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ 
 - clang-format 23. Formatting output changes between major versions; keep local and CI versions in sync.
 
 ## Building and running
+
+The SQLite database (`data/tripsplit.db`) is not committed. Create it from the migrations once after cloning, and again
+whenever a new migration is added:
+
+```sh
+mkdir -p data
+for migration in db/migrations/*.sql; do sqlite3 data/tripsplit.db < "$migration"; done
+```
+
+Then build and start the server from the project directory (it reads `config.json` and `data/` from there):
 
 ```sh
 cmake -S . -B build -G Ninja
@@ -79,6 +91,95 @@ cmake --build build
 ```
 
 Tests use the Drogon test framework (`DROGON_TEST`). Test doubles live in `test/mocks` and are named `*Spy`.
+
+## API documentation
+
+The API is documented with [Hurl](https://hurl.dev) files in `hurl/`. Each file is plain text with real requests and
+the responses they must return, so it works as both documentation and integration tests: if an endpoint changes and
+its file does not, CI fails.
+
+```text
+hurl/
+├── local.env            # variables for a local server (host)
+├── health.hurl          # GET /health
+└── trips/
+    ├── crud.hurl        # create, list, get, update and delete a trip
+    └── errors.hurl      # 400 and 404 responses
+```
+
+### Conventions
+
+- Base path: `/api/v1/<feature>`. Request and response bodies are JSON; send `Content-Type: application/json`.
+- Dates use `YYYY-MM-DD`; timestamps (`createdAt`) are ISO-8601 UTC.
+- `PUT` replaces the whole resource: send every field.
+- Errors always have this shape:
+
+  ```json
+  { "error": { "code": "validation_error", "message": "endDate must be on or after startDate" } }
+  ```
+
+  | Status | `code`             | When                                      |
+  | ------ | ------------------ | ----------------------------------------- |
+  | 400    | `validation_error` | Invalid JSON, wrong field type, rule broken |
+  | 404    | `not_found`        | The resource does not exist               |
+  | 500    | `internal_error`   | Unexpected error; details are only logged |
+
+### Endpoints
+
+| Method   | Path                     | Success | Description           |
+| -------- | ------------------------ | ------- | --------------------- |
+| `GET`    | `/health`                | 200     | Service health check  |
+| `GET`    | `/api/v1/trips`          | 200     | List trips            |
+| `POST`   | `/api/v1/trips`          | 201     | Create a trip         |
+| `GET`    | `/api/v1/trips/{tripId}` | 200     | Get a trip            |
+| `PUT`    | `/api/v1/trips/{tripId}` | 200     | Replace a trip        |
+| `DELETE` | `/api/v1/trips/{tripId}` | 204     | Delete a trip         |
+
+Open the `.hurl` files for the exact request bodies and responses.
+
+### Running the API tests
+
+With the server running, from the project directory:
+
+```sh
+hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"
+```
+
+Other useful commands:
+
+```sh
+# Send the requests of one file and print the last response body
+hurl --variables-file hurl/local.env hurl/health.hurl
+
+# Run only the first request of a file, showing headers and bodies
+hurl --variables-file hurl/local.env --to-entry 1 --verbose hurl/trips/crud.hurl
+
+# Generate a browsable HTML report
+hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl" --report-html build/hurl-report
+```
+
+The API tests use the local database. `crud.hurl` deletes the trip it creates, but a failed run can leave it behind.
+
+### Adding an endpoint
+
+Add its requests to `hurl/<feature>/` in the same change: the happy path in `crud.hurl` and each error case in
+`errors.hurl`. Use `[Captures]` to reuse values such as ids between requests, and keep a `#` comment above each request
+saying what it does.
+
+## Windows
+
+The recommended setup is [WSL 2](https://learn.microsoft.com/windows/wsl/install) with Ubuntu: inside WSL, install the
+tools with Homebrew for Linux (or `apt`) and follow this README unchanged. A server started in WSL is reachable from
+Windows at `http://localhost:5555`.
+
+If you only need to call the API (for example, to work on a client), install Hurl natively:
+
+```powershell
+winget install Orange-OpenSource.Hurl
+```
+
+The `hurl` commands above work the same in PowerShell, since Hurl expands `--glob` itself. The shell snippets in this
+README (database setup, `format.sh`, git hooks) need WSL or Git Bash.
 
 ## License
 
