@@ -200,12 +200,15 @@ src/
 ├── app/                 configuration, dependency wiring, build info
 ├── api/                 HTTP pieces every controller uses
 │   ├── ErrorResponses     standard error body, Drogon's own errors
+│   ├── concurrency/       ETag: version ↔ ETag / If-Match
 │   ├── ExceptionHandler   domain exceptions → HTTP status codes
+│   ├── idempotency/       IdempotentRequests: Idempotency-Key on POST
 │   ├── logging/           RequestLogging: X-Request-Id and one JSON log line per request
 │   └── pagination/        PageQuery (?limit=&cursor=), PageJson ({ items, nextCursor }), CursorCodec
 ├── shared/              pure C++ helpers, no HTTP
-│   ├── db/                SqliteMigrator
-│   ├── errors/            DomainError, ValidationError, NotFoundError
+│   ├── db/                SqliteMigrator, SqlitePragmas
+│   ├── errors/            DomainError, ValidationError, NotFoundError, VersionConflictError
+│   ├── idempotency/       IdempotencyStore and its SQLite implementation
 │   ├── pagination/        Cursor, Page<T>, PageRequest (limit rules)
 │   ├── text/              trim, characterCount
 │   └── time/              date and timestamp formats, Clock (SystemClock in the server)
@@ -255,7 +258,12 @@ integration tests, and the API tests (Hurl) against an instrumented server on po
 covered lines, functions and branches per file of `src/`, and writes an HTML report to
 `build/coverage/coverage/index.html`. Requires `hurl`.
 
-In CI, the Coverage job shows the summary on the run page and uploads the HTML report as the `coverage-report` artifact.
+The script fails if line coverage drops below the minimum set in `scripts/coverage.sh` (`MIN_LINE_COVERAGE`); to try
+another value locally, run `TRIPSPLIT_MIN_LINE_COVERAGE=90 ./scripts/coverage.sh`. When coverage goes up, raise the
+minimum in the same change, so it cannot quietly drop back.
+
+In CI, the Coverage job shows the summary on the run page, uploads the HTML report as the `coverage-report` artifact
+and fails below the minimum.
 
 ## API documentation
 
@@ -282,6 +290,10 @@ hurl/
   Send it back in `If-Match` on `PUT`/`DELETE` so you never overwrite someone else's change: if the resource changed
   in the meantime, the server answers `412 version_conflict` and changes nothing; get it again and retry. Without
   `If-Match`, the last write wins.
+- `POST` accepts an optional `Idempotency-Key` header (a UUID per operation). If the response is lost, retry with
+  the same key: you get the first response again (`Idempotent-Replayed: true`) instead of a duplicate. Reusing a key
+  for a different body is `422 idempotency_key_reused`; retrying while the first request is still running is
+  `409 request_in_progress`. Keys are remembered for 24 hours. See `hurl/trips/idempotency.hurl`.
 - Lists are paginated with a cursor, newest first:
 
   ```text
@@ -303,7 +315,9 @@ hurl/
   | 400    | `validation_error`   | Invalid JSON, wrong field type, rule broken |
   | 404    | `not_found`          | The resource or the route does not exist    |
   | 405    | `method_not_allowed` | The route exists, but not with that method  |
+  | 409    | `request_in_progress` | Same `Idempotency-Key` while the first request runs |
   | 412    | `version_conflict`   | `If-Match` has an old version               |
+  | 422    | `idempotency_key_reused` | `Idempotency-Key` already used for another request |
   | 413    | `payload_too_large`  | The body is larger than 1 MB                |
   | 500    | `internal_error`     | Unexpected error; details are only logged   |
 

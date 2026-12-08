@@ -13,6 +13,7 @@ explain *why* the code is the way it is, which the code itself cannot say.
 | [0006](0006-cursor-pagination.md)          | Keyset (cursor) pagination for lists              | Accepted |
 | [0007](0007-request-logs-and-ids.md)       | JSON access logs and X-Request-Id                 | Accepted |
 | [0008](0008-optimistic-concurrency.md)     | Optimistic concurrency: version, ETag, If-Match   | Accepted |
+| [0009](0009-idempotency-keys.md)           | Idempotency-Key for safe retries of POST          | Accepted |
 
 ## Adding a decision
 

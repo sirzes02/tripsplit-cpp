@@ -4,6 +4,7 @@
 #   2. the API tests (hurl/), run against an instrumented server on its own port and database
 #   ./scripts/coverage.sh
 # Prints a summary per file and writes an HTML report to build/coverage/coverage/index.html.
+# Fails if the line coverage of src/ is below MIN_LINE_COVERAGE (override with TRIPSPLIT_MIN_LINE_COVERAGE=NN).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,6 +12,8 @@ BUILD_DIR=build/coverage # binaryDir of the coverage preset (CMakePresets.json)
 TEST_BINARY="$BUILD_DIR/test/tripsplit_test"
 SERVER_BINARY="$BUILD_DIR/tripsplit"
 PROFILE_DATA="$BUILD_DIR/coverage.profdata"
+# Raise it when coverage goes up, so it cannot silently drop back; never lower it to make a change pass
+MIN_LINE_COVERAGE="${TRIPSPLIT_MIN_LINE_COVERAGE:-80}"
 SERVER_PORT=5599 # not 5555, so it does not clash with a development server
 SERVER_DATABASE="$BUILD_DIR/coverage.db"
 # Only the project's own code counts: not tests, generated ORM models or system and Homebrew headers
@@ -52,10 +55,29 @@ trap - EXIT
 
 echo "📊 Coverage"
 llvm llvm-profdata merge -sparse "$BUILD_DIR"/*.profraw -o "$PROFILE_DATA"
-llvm llvm-cov report "$TEST_BINARY" -object "$SERVER_BINARY" -instr-profile="$PROFILE_DATA" \
-    -ignore-filename-regex="$IGNORE_REGEX"
+REPORT="$(llvm llvm-cov report "$TEST_BINARY" -object "$SERVER_BINARY" -instr-profile="$PROFILE_DATA" \
+    -ignore-filename-regex="$IGNORE_REGEX")"
+echo "$REPORT"
 llvm llvm-cov show "$TEST_BINARY" -object "$SERVER_BINARY" -instr-profile="$PROFILE_DATA" \
     -ignore-filename-regex="$IGNORE_REGEX" -format=html -output-dir="$BUILD_DIR/coverage" -show-line-counts-or-regions
 
 echo ""
 echo "📊 HTML report: $BUILD_DIR/coverage/index.html"
+
+# TOTAL row: the percentages are regions, functions, lines and branches, in that order; lines is the third
+LINE_COVERAGE="$(echo "$REPORT" | awk '/^TOTAL/ {
+    n = 0
+    for (i = 2; i <= NF; i++) if ($i ~ /%$/ && ++n == 3) { sub(/%$/, "", $i); print $i }
+}')"
+
+if [ -z "$LINE_COVERAGE" ]; then
+    echo "❌ Could not read the line coverage from the report"
+    exit 1
+fi
+
+if awk -v actual="$LINE_COVERAGE" -v min="$MIN_LINE_COVERAGE" 'BEGIN { exit !(actual < min) }'; then
+    echo "❌ Line coverage ${LINE_COVERAGE}% is below the minimum of ${MIN_LINE_COVERAGE}%"
+    exit 1
+fi
+
+echo "✅ Line coverage ${LINE_COVERAGE}% (minimum ${MIN_LINE_COVERAGE}%)"

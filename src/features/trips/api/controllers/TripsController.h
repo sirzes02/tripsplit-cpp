@@ -5,6 +5,7 @@
 
 #include <drogon/HttpController.h>
 
+#include "api/idempotency/IdempotentRequests.h"
 #include "features/trips/domain/usecases/CreateTripUseCase.h"
 #include "features/trips/domain/usecases/DeleteTripUseCase.h"
 #include "features/trips/domain/usecases/GetTripUseCase.h"
@@ -17,7 +18,8 @@ class TripsController : public drogon::HttpController<TripsController, false> {
 public:
     TripsController(std::shared_ptr<CreateTripUseCase> createTrip, std::shared_ptr<ListTripsUseCase> listTrips,
                     std::shared_ptr<GetTripUseCase> getTrip, std::shared_ptr<UpdateTripUseCase> updateTrip,
-                    std::shared_ptr<DeleteTripUseCase> deleteTrip);
+                    std::shared_ptr<DeleteTripUseCase> deleteTrip,
+                    std::shared_ptr<api::IdempotentRequests> idempotentRequests);
 
     METHOD_LIST_BEGIN
     ADD_METHOD_TO(TripsController::list, "/api/v1/trips", drogon::Get);
@@ -39,6 +41,7 @@ private:
     std::shared_ptr<GetTripUseCase> getTrip_;
     std::shared_ptr<UpdateTripUseCase> updateTrip_;
     std::shared_ptr<DeleteTripUseCase> deleteTrip_;
+    std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
 };
 
 } // namespace tripsplit::trips

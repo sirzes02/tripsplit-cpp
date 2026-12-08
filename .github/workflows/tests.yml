@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# Homebrew: skip the slow index update and post-install work on every CI run (the runner image is recent enough)
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+
 jobs:
   test:
     name: ${{ matrix.name }}
@@ -22,6 +28,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Find Homebrew cache
+        id: brew-cache
+        run: echo "path=$(brew --cache)/downloads" >> "$GITHUB_OUTPUT"
+
+      # Bottles downloaded by earlier runs; a new key is saved when this file changes (new formulas)
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.brew-cache.outputs.path }}
+          key: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/tests.yml') }}
+          restore-keys: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install dependencies
         run: brew install drogon ninja hurl clang-format
@@ -63,11 +81,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Find Homebrew cache
+        id: brew-cache
+        run: echo "path=$(brew --cache)/downloads" >> "$GITHUB_OUTPUT"
+
+      # Bottles downloaded by earlier runs; a new key is saved when this file changes (new formulas)
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.brew-cache.outputs.path }}
+          key: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/tests.yml') }}
+          restore-keys: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Install dependencies
         run: brew install drogon ninja hurl
 
+      # pipefail: without it the step would pass even when coverage.sh fails, since tee succeeds
       - name: Measure coverage
-        run: ./scripts/coverage.sh | tee coverage.txt
+        shell: bash
+        run: |
+          set -o pipefail
+          ./scripts/coverage.sh | tee coverage.txt
 
       - name: Add summary
         run: |

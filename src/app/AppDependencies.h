@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "api/idempotency/IdempotentRequests.h"
 #include "features/health/domain/checks/DatabaseCheck.h"
 #include "features/health/domain/usecases/CheckReadinessUseCase.h"
 #include "features/trips/domain/repositories/TripRepository.h"
@@ -10,6 +11,7 @@
 #include "features/trips/domain/usecases/GetTripUseCase.h"
 #include "features/trips/domain/usecases/ListTripsUseCase.h"
 #include "features/trips/domain/usecases/UpdateTripUseCase.h"
+#include "shared/idempotency/IdempotencyStore.h"
 #include "shared/time/Clock.h"
 
 namespace tripsplit::app {
@@ -24,6 +26,7 @@ public:
     [[nodiscard]] std::shared_ptr<trips::GetTripUseCase> getTripUseCase() const { return getTripUseCase_; }
     [[nodiscard]] std::shared_ptr<trips::UpdateTripUseCase> updateTripUseCase() const { return updateTripUseCase_; }
     [[nodiscard]] std::shared_ptr<trips::DeleteTripUseCase> deleteTripUseCase() const { return deleteTripUseCase_; }
+    [[nodiscard]] std::shared_ptr<api::IdempotentRequests> idempotentRequests() const { return idempotentRequests_; }
     [[nodiscard]] std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase() const {
         return checkReadinessUseCase_;
     }
@@ -31,6 +34,8 @@ public:
 private:
     // Members are built in this order: the clock first, since the repositories use it
     std::shared_ptr<const shared::Clock> clock_;
+    std::shared_ptr<shared::IdempotencyStore> idempotencyStore_;
+    std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
     std::shared_ptr<trips::TripRepository> tripRepository_;
     std::shared_ptr<trips::ListTripsUseCase> listTripsUseCase_;
     std::shared_ptr<trips::CreateTripUseCase> createTripUseCase_;

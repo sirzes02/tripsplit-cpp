@@ -67,6 +67,7 @@
 - Every response gets an `X-Request-Id` and one JSON access log line (`src/api/logging/RequestLogging.cc`). Do not add per-request logging in controllers; when logging an error for a request, include `requestIdOf(request)`.
 - List endpoints use keyset (cursor) pagination with the shared pieces, never feature copies: `api::PageQuery::fromRequest` → use case taking `shared::PageRequest` → repository `findPage(limit, after)` returning `shared::Page<T>` → `api::PageJson::toJson(page, "<items>", ...)`. Order by a timestamp plus the id so the order is total, and back it with an index.
 - Editable resources use optimistic concurrency (docs/adr/0008): `version` and `updated_at` columns, `version` and `updatedAt` in the JSON, `api::ETag::set` on single-resource responses, and `api::ETag::expectedVersion(request)` passed as `expectedVersion` to the use case and repository, which check it in the same SQL statement as the write and throw `shared::VersionConflictError` (412).
+- `POST` routes that create something wrap their handler in `idempotentRequests_->handle(request, ...)` (`api::IdempotentRequests`, docs/adr/0009), received through the controller constructor.
 - DTOs (`<Feature>Dto`) only convert request and response bodies; query parameters and pagination are not their job.
 - Validators live in `domain/validators/`, not in `domain/models/`.
 - Every route is documented and tested in `hurl/<feature>/` (happy path in `crud.hurl`, errors in `errors.hurl`). Add or update those requests in the same change as the route.
@@ -77,7 +78,7 @@
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
 - Format: `./format.sh` · Check only (CI): `./format.sh --check`.
-- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. CI caches Homebrew downloads and skips `brew update`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
 
 ## Token usage
 

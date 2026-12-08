@@ -36,7 +36,7 @@ int main() {
         std::make_shared<tripsplit::health::HealthController>(dependencies.checkReadinessUseCase()));
     drogon::app().registerController(std::make_shared<tripsplit::trips::TripsController>(
         dependencies.createTripUseCase(), dependencies.listTripsUseCase(), dependencies.getTripUseCase(),
-        dependencies.updateTripUseCase(), dependencies.deleteTripUseCase()));
+        dependencies.updateTripUseCase(), dependencies.deleteTripUseCase(), dependencies.idempotentRequests()));
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
     tripsplit::api::registerErrorResponses();
     tripsplit::api::registerRequestLogging();

@@ -42,9 +42,11 @@ drogon::HttpResponsePtr makeTripResponse(const Trip& trip) {
 TripsController::TripsController(std::shared_ptr<CreateTripUseCase> createTrip,
                                  std::shared_ptr<ListTripsUseCase> listTrips, std::shared_ptr<GetTripUseCase> getTrip,
                                  std::shared_ptr<UpdateTripUseCase> updateTrip,
-                                 std::shared_ptr<DeleteTripUseCase> deleteTrip)
+                                 std::shared_ptr<DeleteTripUseCase> deleteTrip,
+                                 std::shared_ptr<api::IdempotentRequests> idempotentRequests)
     : listTrips_(std::move(listTrips)), createTrip_(std::move(createTrip)), getTrip_(std::move(getTrip)),
-      updateTrip_(std::move(updateTrip)), deleteTrip_(std::move(deleteTrip)) {}
+      updateTrip_(std::move(updateTrip)), deleteTrip_(std::move(deleteTrip)),
+      idempotentRequests_(std::move(idempotentRequests)) {}
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::list(drogon::HttpRequestPtr request) {
     const auto page = co_await listTrips_->execute(api::PageQuery::fromRequest(request));
@@ -54,11 +56,14 @@ drogon::Task<drogon::HttpResponsePtr> TripsController::list(drogon::HttpRequestP
 }
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::create(drogon::HttpRequestPtr request) {
-    const Trip trip = co_await createTrip_->execute(TripDto::fromJson(requireJsonBody(request)));
-    auto response = makeTripResponse(trip);
+    // With an Idempotency-Key, a retry returns the trip created the first time instead of creating another one
+    co_return co_await idempotentRequests_->handle(request, [this, request]() -> drogon::Task<drogon::HttpResponsePtr> {
+        const Trip trip = co_await createTrip_->execute(TripDto::fromJson(requireJsonBody(request)));
+        auto response = makeTripResponse(trip);
 
-    response->setStatusCode(drogon::k201Created);
-    co_return response;
+        response->setStatusCode(drogon::k201Created);
+        co_return response;
+    });
 }
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::get(drogon::HttpRequestPtr _, std::string tripId) {
