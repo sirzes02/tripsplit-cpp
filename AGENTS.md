@@ -23,7 +23,7 @@
 ## C++ style
 
 - Coroutines take parameters by value, never by reference (they may outlive the caller's objects).
-- `.clang-format` is the source of truth: 4-space indentation, 120 columns. Code must compile without warnings (`-Wall -Wextra -Wpedantic`).
+- `.clang-format` is the source of truth: 4-space indentation, 120 columns. Code must compile without warnings with `TRIPSPLIT_WARNING_FLAGS` (`CMakeLists.txt`: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wnon-virtual-dtor -Wold-style-cast ...`). Fix warnings with explicit `static_cast`s and the right types; never silence them with pragmas or by removing flags.
 - PascalCase for types, camelCase for functions and variables, a trailing `_` for private members, `kName` for constants.
 - Use `Id` in identifiers (`tripId`, `participantId`), never `ID`.
 - One primary class per file, named after the class (`TripsController.h` / `.cc`). Folders are lowercase.

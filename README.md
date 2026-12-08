@@ -38,7 +38,9 @@ You can also format the whole project at any time:
 CI runs `./format.sh --check`, which fails if any file is not formatted. Run it locally before pushing if you skipped
 the hook.
 
-For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ IntelliSense engine disabled.
+For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ IntelliSense engine disabled. VS Code
+suggests the right extensions when you open the folder (`.vscode/extensions.json`); clangd reads the `compile_commands.json`
+of the `dev` preset (`.clangd`), so run `cmake --preset dev` once first.
 
 ## Requirements
 
@@ -84,7 +86,9 @@ curl http://localhost:5555/health
 The version comes from `project(tripsplit VERSION x.y.z)` in `CMakeLists.txt`; bump it there when releasing. The commit
 is read when CMake configures, so in a local build it may lag behind until you run `cmake --preset dev` again.
 
-The build uses `-Wall -Wextra -Wpedantic`; code must compile without warnings. Two CMake options make the build
+The build uses `-Wall -Wextra -Wpedantic` plus `-Wshadow`, `-Wconversion`, `-Wsign-conversion`,
+`-Wnon-virtual-dtor`, `-Wold-style-cast`, `-Wimplicit-fallthrough` and `-Wnull-dereference` (the list, with what
+each one catches, is in `CMakeLists.txt`); code must compile without warnings. Generated `models/` are excluded. Two CMake options make the build
 stricter:
 
 | Option                         | Effect                                                                 |
