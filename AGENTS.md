@@ -38,6 +38,8 @@
 
 - Use the Drogon test framework (`DROGON_TEST`, `CHECK`, `REQUIRE`, `CO_REQUIRE`) in `test/`.
 - Use cases are tested with `*Spy` repositories from `test/mocks/`, without a database or HTTP server. Spies record call counts and allow injecting errors.
+- `Sqlite*` classes get integration tests against the test database from `test/test_main.cc` (DB client `testsupport::kTestDbClientName`, real migrations). Start each test with `clearTable(...)` from `test/support/TestDatabase.h`.
+- DTOs and shared helpers (dates, text) have plain unit tests. Coverage: `./scripts/coverage.sh`.
 - Do not build or run tests unless explicitly asked; when finishing a change, list the relevant tests.
 - Do not modify unrelated files.
 - `DROGON_TEST` cases must be at global scope, never inside a namespace (Drogon finds them by class name). Helpers go in an anonymous namespace above them.

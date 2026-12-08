@@ -1,0 +1,147 @@
+#include "features/trips/data/repositories/SqliteTripRepository.h"
+
+#include <chrono>
+#include <string>
+
+#include <drogon/drogon_test.h>
+#include <drogon/utils/coroutine.h>
+
+#include "support/TestDatabase.h"
+#include "support/TripTestData.h"
+
+// Integration tests: SqliteTripRepository and TripMapper against the real schema (see test_main.cc).
+
+namespace {
+
+using tripsplit::testsupport::clearTable;
+using tripsplit::testsupport::kTestDbClientName;
+using tripsplit::testsupport::testDbClient;
+using tripsplit::trips::NewTrip;
+using tripsplit::trips::SqliteTripRepository;
+using tripsplit::trips::testdata::date;
+using tripsplit::trips::testdata::makeNewTrip;
+
+SqliteTripRepository makeRepository() {
+    clearTable("trips");
+    return SqliteTripRepository(kTestDbClientName);
+}
+
+// Inserts a row with a fixed created_at, to test ordering without depending on the clock.
+void insertTrip(const std::string& tripId, const std::string& createdAt) {
+    testDbClient()->execSqlSync("INSERT INTO trips (id, name, destination, start_date, end_date, created_at) "
+                                "VALUES (?, 'Trip', 'Somewhere', '2027-01-10', '2027-01-15', ?)",
+                                tripId, createdAt);
+}
+
+NewTrip makeChanges() {
+    return NewTrip{
+        .name = "Coffee route",
+        .destination = "Salento",
+        .startDate = date(2027, 3, 1),
+        .endDate = date(2027, 3, 4),
+    };
+}
+
+} // namespace
+
+// create
+
+DROGON_TEST(SqliteTripRepositoryCreateStoresTripWithGeneratedIdAndCreatedAt) {
+    auto repository = makeRepository();
+    const auto before = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    const auto created = drogon::sync_wait(repository.create(makeNewTrip()));
+
+    CHECK(!created.id.empty());
+    CHECK(created.createdAt >= before);
+
+    const auto stored = drogon::sync_wait(repository.findById(created.id));
+    REQUIRE(stored.has_value());
+    CHECK(stored->name == "Cartagena");
+    CHECK(stored->destination == "Colombia");
+    CHECK(stored->startDate == date(2027, 1, 10));
+    CHECK(stored->endDate == date(2027, 1, 15));
+    CHECK(stored->createdAt == created.createdAt);
+}
+
+DROGON_TEST(SqliteTripRepositoryCreateGeneratesDifferentIds) {
+    auto repository = makeRepository();
+
+    const auto first = drogon::sync_wait(repository.create(makeNewTrip()));
+    const auto second = drogon::sync_wait(repository.create(makeNewTrip()));
+
+    CHECK(first.id != second.id);
+}
+
+// findAll
+
+DROGON_TEST(SqliteTripRepositoryFindAllReturnsNewestFirst) {
+    auto repository = makeRepository();
+    insertTrip("trip-old", "2026-01-01T10:00:00Z");
+    insertTrip("trip-new", "2026-03-01T10:00:00Z");
+    insertTrip("trip-mid", "2026-02-01T10:00:00Z");
+
+    const auto trips = drogon::sync_wait(repository.findAll());
+
+    REQUIRE(trips.size() == 3);
+    CHECK(trips[0].id == "trip-new");
+    CHECK(trips[1].id == "trip-mid");
+    CHECK(trips[2].id == "trip-old");
+}
+
+DROGON_TEST(SqliteTripRepositoryFindAllReturnsEmptyListWithoutTrips) {
+    auto repository = makeRepository();
+
+    CHECK(drogon::sync_wait(repository.findAll()).empty());
+}
+
+// findById
+
+DROGON_TEST(SqliteTripRepositoryFindByIdReturnsNulloptForUnknownId) {
+    auto repository = makeRepository();
+
+    CHECK(!drogon::sync_wait(repository.findById("does-not-exist")).has_value());
+}
+
+// update
+
+DROGON_TEST(SqliteTripRepositoryUpdateReplacesFieldsAndKeepsIdAndCreatedAt) {
+    auto repository = makeRepository();
+    const auto created = drogon::sync_wait(repository.create(makeNewTrip()));
+
+    const auto updated = drogon::sync_wait(repository.update(created.id, makeChanges()));
+
+    REQUIRE(updated.has_value());
+    CHECK(updated->id == created.id);
+    CHECK(updated->createdAt == created.createdAt);
+
+    const auto stored = drogon::sync_wait(repository.findById(created.id));
+    REQUIRE(stored.has_value());
+    CHECK(stored->name == "Coffee route");
+    CHECK(stored->destination == "Salento");
+    CHECK(stored->startDate == date(2027, 3, 1));
+    CHECK(stored->endDate == date(2027, 3, 4));
+    CHECK(stored->createdAt == created.createdAt);
+}
+
+DROGON_TEST(SqliteTripRepositoryUpdateReturnsNulloptForUnknownId) {
+    auto repository = makeRepository();
+
+    CHECK(!drogon::sync_wait(repository.update("does-not-exist", makeChanges())).has_value());
+}
+
+// remove
+
+DROGON_TEST(SqliteTripRepositoryRemoveDeletesTrip) {
+    auto repository = makeRepository();
+    const auto created = drogon::sync_wait(repository.create(makeNewTrip()));
+
+    CHECK(drogon::sync_wait(repository.remove(created.id)));
+    CHECK(!drogon::sync_wait(repository.findById(created.id)).has_value());
+}
+
+DROGON_TEST(SqliteTripRepositoryRemoveReturnsFalseForUnknownId) {
+    auto repository = makeRepository();
+
+    CHECK(!drogon::sync_wait(repository.remove("does-not-exist")));
+}

@@ -10,6 +10,7 @@ find_package(Drogon CONFIG REQUIRED)
 
 option(TRIPSPLIT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (-Werror)" OFF)
 option(TRIPSPLIT_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(TRIPSPLIT_COVERAGE "Instrument the build for code coverage (llvm-cov); see scripts/coverage.sh" OFF)
 
 set(TRIPSPLIT_WARNING_FLAGS -Wall -Wextra -Wpedantic)
 if(TRIPSPLIT_WARNINGS_AS_ERRORS)
@@ -20,6 +21,11 @@ endif()
 if(TRIPSPLIT_SANITIZE)
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
+endif()
+
+if(TRIPSPLIT_COVERAGE)
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate)
 endif()
 
 aux_source_directory(filters FILTER_SRC)

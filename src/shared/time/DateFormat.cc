@@ -1,5 +1,6 @@
 #include "shared/time/DateFormat.h"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <format>
@@ -9,7 +10,14 @@ namespace tripsplit::shared {
 
 namespace {
 
+// Digits only: from_chars alone would accept a sign, so "-027-01-10" would parse as year -27.
 std::optional<int> parseNumber(std::string_view text) {
+    const auto isDigit = [](char character) { return character >= '0' && character <= '9'; };
+
+    if (text.empty() || !std::ranges::all_of(text, isDigit)) {
+        return std::nullopt;
+    }
+
     int value = 0;
     const char* end = text.data() + text.size();
     const auto [ptr, error] = std::from_chars(text.data(), end, value);

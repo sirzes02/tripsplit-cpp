@@ -1,9 +1,33 @@
 #define DROGON_TEST_MAIN
+#include <chrono>
+#include <filesystem>
+#include <future>
+#include <string>
+#include <thread>
+
 #include <drogon/drogon.h>
 #include <drogon/drogon_test.h>
+#include <drogon/orm/DbConfig.h>
+
+#include "shared/db/SqliteMigrator.h"
+#include "support/TestDatabase.h"
 
 int main(int argc, char** argv) {
     using namespace drogon;
+
+    // Integration tests run against a real SQLite file with the real migrations. Drogon only accepts new DB clients
+    // before app().run(), so it is created and registered here.
+    const auto databasePath =
+        std::filesystem::temp_directory_path() /
+        ("tripsplit-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db");
+    tripsplit::shared::SqliteMigrator(databasePath, TRIPSPLIT_MIGRATIONS_DIR).migrate();
+    app().addDbClient(orm::Sqlite3Config{
+        .connectionNumber = 1,
+        .filename = databasePath.string(),
+        .name = tripsplit::testsupport::kTestDbClientName,
+        .timeout = -1.0,
+        .initializationQueries = {},
+    });
 
     std::promise<void> p1;
     std::future<void> f1 = p1.get_future();
@@ -22,5 +46,7 @@ int main(int argc, char** argv) {
     // Ask the event loop to shutdown and wait
     app().getLoop()->queueInLoop([]() { app().quit(); });
     thr.join();
+
+    std::filesystem::remove(databasePath);
     return status;
 }

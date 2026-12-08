@@ -57,3 +57,30 @@ jobs:
       - name: Show server log
         if: failure()
         run: cat server.log
+
+  coverage:
+    name: Coverage
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: brew install drogon ninja hurl
+
+      - name: Measure coverage
+        run: ./scripts/coverage.sh | tee coverage.txt
+
+      - name: Add summary
+        run: |
+          echo '### Test coverage (unit, integration and API tests)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          sed -n '/^Filename/,/^TOTAL/p' coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: build-coverage/coverage

@@ -146,7 +146,28 @@ cmake --build build
 ./build/test/tripsplit_test
 ```
 
-Tests use the Drogon test framework (`DROGON_TEST`). Test doubles live in `test/mocks` and are named `*Spy`.
+Tests use the Drogon test framework (`DROGON_TEST`). There are two kinds:
+
+- **Unit tests** for use cases, validators, DTOs and helpers. Use cases get `*Spy` doubles from `test/mocks/` instead of
+  a database.
+- **Integration tests** for the `Sqlite*` classes, against a real database. `test/test_main.cc` creates a temporary
+  SQLite file, applies the real migrations and registers it as the `test` DB client
+  (`tripsplit::testsupport::kTestDbClientName`); the file is deleted when the tests end. Each test calls
+  `clearTable(...)` first, so tests do not depend on each other.
+
+### Coverage
+
+```sh
+./scripts/coverage.sh
+```
+
+Builds in `build-coverage/` with the `TRIPSPLIT_COVERAGE` option and runs both kinds of tests: the unit and
+integration tests, and the API tests (Hurl) against an instrumented server on port 5599 with its own database
+(`build-coverage/coverage.db`), so it does not clash with a development server. It merges both results, prints the
+covered lines, functions and branches per file of `src/`, and writes an HTML report to
+`build-coverage/coverage/index.html`. Requires `hurl`.
+
+In CI, the Coverage job shows the summary on the run page and uploads the HTML report as the `coverage-report` artifact.
 
 ## API documentation
 

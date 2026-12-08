@@ -1,5 +1,9 @@
 #include "app/AppConfig.h"
 
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -13,6 +17,20 @@ namespace {
 
 using tripsplit::app::AppConfig;
 using tripsplit::app::EnvironmentLookup;
+using tripsplit::app::systemEnvironment;
+
+// A temporary config file, deleted when the test ends.
+struct TempConfigFile {
+    std::filesystem::path path =
+        std::filesystem::temp_directory_path() /
+        ("tripsplit-config-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
+
+    explicit TempConfigFile(const std::string& content) { std::ofstream(path) << content; }
+    ~TempConfigFile() { std::filesystem::remove(path); }
+
+    TempConfigFile(const TempConfigFile&) = delete;
+    TempConfigFile& operator=(const TempConfigFile&) = delete;
+};
 
 constexpr Json::ArrayIndex kFirst = 0;
 
@@ -96,4 +114,46 @@ DROGON_TEST(AppConfigRequiresDatabasePath) {
     fileConfig.removeMember("db_clients");
 
     CHECK_THROWS_AS((void)AppConfig::fromJson(fileConfig, makeEnvironment({})), std::runtime_error);
+}
+
+// load
+
+DROGON_TEST(AppConfigLoadReadsFileAndAppliesVariables) {
+    const TempConfigFile file(R"({
+        // Comments are allowed, like in Drogon's own config files
+        "listeners": [{ "address": "0.0.0.0", "port": 5555 }],
+        "db_clients": [{ "name": "default", "rdbms": "sqlite3", "filename": "data/tripsplit.db" }]
+    })");
+    const auto environment = makeEnvironment({{"TRIPSPLIT_PORT", "8080"}});
+
+    const auto config = AppConfig::load(file.path, environment);
+
+    CHECK(config.databasePath() == "data/tripsplit.db");
+    CHECK(config.drogonConfig()["listeners"][kFirst]["port"].asInt() == 8080);
+}
+
+DROGON_TEST(AppConfigLoadRejectsMissingFile) {
+    const auto missingPath = std::filesystem::temp_directory_path() / "tripsplit-config-does-not-exist.json";
+
+    CHECK_THROWS_AS((void)AppConfig::load(missingPath, makeEnvironment({})), std::runtime_error);
+}
+
+DROGON_TEST(AppConfigLoadRejectsInvalidJson) {
+    const TempConfigFile file(R"({ "listeners": [ )");
+
+    CHECK_THROWS_AS((void)AppConfig::load(file.path, makeEnvironment({})), std::runtime_error);
+}
+
+// systemEnvironment
+
+DROGON_TEST(SystemEnvironmentReadsProcessVariables) {
+    constexpr auto kName = "TRIPSPLIT_TEST_ONLY_VARIABLE";
+
+    ::setenv(kName, "value", 1);
+    const auto value = systemEnvironment(kName);
+    ::unsetenv(kName);
+
+    REQUIRE(value.has_value());
+    CHECK(*value == "value");
+    CHECK(!systemEnvironment(kName).has_value());
 }
