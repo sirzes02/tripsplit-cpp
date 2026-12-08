@@ -1,0 +1,27 @@
+name: Set up build tools
+description: Installs the Homebrew formulas the jobs need, reusing the bottles downloaded by earlier runs.
+
+inputs:
+  formulas:
+    description: Space-separated Homebrew formulas to install
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Find Homebrew cache
+      id: brew-cache
+      shell: bash
+      run: echo "path=$(brew --cache)/downloads" >> "$GITHUB_OUTPUT"
+
+    # A new key is saved when the workflow or this action changes (new formulas); each job keeps its own cache
+    - name: Cache Homebrew downloads
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.brew-cache.outputs.path }}
+        key: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/tests.yml', '.github/actions/setup/action.yml') }}
+        restore-keys: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: brew install ${{ inputs.formulas }}

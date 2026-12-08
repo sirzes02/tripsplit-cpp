@@ -22,6 +22,8 @@ bool isRequestIdCharacter(char character) {
            character == ':' || character == '-';
 }
 
+// The real time, not shared::Clock: the log records when the request really ended and how long it took, measured
+// against Drogon's own request->creationDate() (see AGENTS.md).
 std::string currentTime() {
     return trantor::Date::now().toCustomFormattedString("%Y-%m-%dT%H:%M:%S", true) + "Z";
 }

@@ -9,7 +9,6 @@
 
 #include <drogon/HttpAppFramework.h>
 #include <drogon/orm/CoroMapper.h>
-#include <drogon/utils/Utilities.h>
 
 #include "Trips.h"
 #include "features/trips/data/mappers/TripMapper.h"
@@ -32,13 +31,14 @@ constexpr auto kEntityName = "trip";
 
 } // namespace
 
-SqliteTripRepository::SqliteTripRepository(std::shared_ptr<const shared::Clock> clock, std::string dbClientName)
-    : clock_(std::move(clock)), dbClientName_(std::move(dbClientName)) {}
+SqliteTripRepository::SqliteTripRepository(std::shared_ptr<const shared::Clock> clock,
+                                           std::shared_ptr<shared::IdGenerator> idGenerator, std::string dbClientName)
+    : clock_(std::move(clock)), idGenerator_(std::move(idGenerator)), dbClientName_(std::move(dbClientName)) {}
 
 drogon::Task<Trip> SqliteTripRepository::create(NewTrip newTrip) {
     const auto now = clock_->now();
     const Trip trip{
-        .id = drogon::utils::getUuid(),
+        .id = idGenerator_->newId(),
         .name = std::move(newTrip.name),
         .destination = std::move(newTrip.destination),
         .startDate = newTrip.startDate,

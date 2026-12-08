@@ -10,14 +10,16 @@
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/repositories/TripRepository.h"
+#include "shared/ids/IdGenerator.h"
 #include "shared/time/Clock.h"
 
 namespace tripsplit::trips {
 
 class SqliteTripRepository final : public TripRepository {
 public:
-    // The clock sets createdAt and updatedAt; the DB client is looked up by name on each call.
-    explicit SqliteTripRepository(std::shared_ptr<const shared::Clock> clock, std::string dbClientName = "default");
+    // The clock sets createdAt and updatedAt, the generator the ids; the DB client is looked up by name on each call.
+    SqliteTripRepository(std::shared_ptr<const shared::Clock> clock, std::shared_ptr<shared::IdGenerator> idGenerator,
+                         std::string dbClientName = "default");
 
     drogon::Task<Trip> create(NewTrip newTrip) override;
     drogon::Task<shared::Page<Trip>> findPage(std::size_t limit, std::optional<shared::Cursor> after) override;
@@ -30,6 +32,7 @@ private:
     [[nodiscard]] drogon::orm::DbClientPtr dbClient() const;
 
     std::shared_ptr<const shared::Clock> clock_;
+    std::shared_ptr<shared::IdGenerator> idGenerator_;
     std::string dbClientName_;
 };
 

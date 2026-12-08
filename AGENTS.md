@@ -36,7 +36,7 @@
 - No raw `new`/`delete`. Use `std::shared_ptr` only where Drogon or shared ownership requires it; otherwise use values or `std::unique_ptr`.
 - Pass non-trivial parameters by `const&`. Leave unused parameters unnamed (`const HttpRequestPtr& /*req*/`).
 - Use `std::optional` instead of sentinel values; add `[[nodiscard]]` to functions whose result must be used.
-- Never read the time directly (`system_clock::now()`): take a `shared::Clock` (`SystemClock` in `AppDependencies`) so tests can fix it with `testsupport::FixedClock`.
+- Never read the time directly (`system_clock::now()`): take a `shared::Clock` (`SystemClock` in `AppDependencies`) so tests can fix it with `testsupport::FixedClock`. The exceptions are the access log (`src/api/logging/RequestLogging.cc`), which measures how long the request took against Drogon's `request->creationDate()`, and `shared::UuidV7Generator`, which needs milliseconds (docs/adr/0011).
 - Money is never `double`: use `int64_t` cents (`amountCents`).
 
 ## Testing
@@ -56,6 +56,7 @@
 - Repository interfaces are abstract classes (`TripRepository`) with a virtual destructor. Implementations are prefixed by their kind: `Sqlite*Repository`, `InMemory*Repository`.
 - Mappers expose `toDomain(...)` first and `toModel(...)` second. DTOs expose `fromJson(...)` and `toJson(...)`.
 - `models/` is generated: never edit it by hand; it is excluded from formatting. After a migration that changes a table, regenerate it with `./scripts/generate-models.sh` (applies the migrations to a temporary database and runs `drogon_ctl`); list new tables in `models/model.json` ("tables").
+- New entities get their id from `shared::IdGenerator` (`UuidV7Generator`, time-ordered, docs/adr/0011), received through the `Sqlite*Repository` constructor; never `drogon::utils::getUuid()`.
 - Look up single entities by primary key or `Criteria`; never load everything and filter in memory.
 - Schema changes go in a new `db/migrations/NNNN_description.sql`; the server applies pending migrations on startup (`SqliteMigrator`). Never edit a migration that has already been applied. Foreign keys are enforced (`shared/db/SqlitePragmas.h`): declare relations with `REFERENCES` and an explicit `ON DELETE`. New per-connection SQLite settings go in `sqliteConnectionPragmas()`, never only in `config.json`.
 
@@ -78,7 +79,7 @@
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
 - Format: `./format.sh` · Check only (CI): `./format.sh --check`.
-- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. CI caches Homebrew downloads and skips `brew update`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. CI installs its Homebrew formulas through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
 
 ## Token usage
 

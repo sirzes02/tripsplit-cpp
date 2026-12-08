@@ -38,7 +38,7 @@ void handleException(const std::exception& exception, const drogon::HttpRequestP
     // Unexpected errors (database, bugs): log the details, never send them to the client.
     LOG_ERROR << "[" << requestIdOf(request) << "] " << request->methodString() << " " << request->path()
               << " failed: " << exception.what();
-    callback(makeErrorResponse(drogon::k500InternalServerError, "internal_error", "Something went wrong"));
+    callback(makeErrorResponse(drogon::k500InternalServerError));
 }
 
 } // namespace tripsplit::api

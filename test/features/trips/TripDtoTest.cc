@@ -1,14 +1,13 @@
 #include "features/trips/api/dto/TripDto.h"
 
 #include <chrono>
-#include <sstream>
 #include <string>
 
 #include <drogon/drogon_test.h>
-#include <json/reader.h>
 #include <json/value.h>
 
 #include "shared/errors/ValidationError.h"
+#include "shared/json/JsonText.h"
 #include "support/TripTestData.h"
 
 namespace {
@@ -18,14 +17,9 @@ using tripsplit::trips::TripDto;
 using tripsplit::trips::testdata::date;
 using tripsplit::trips::testdata::makeTrip;
 
+// The JSON value of the text (null if it is not valid JSON).
 Json::Value parseJson(const std::string& text) {
-    const Json::CharReaderBuilder builder;
-    std::istringstream stream(text);
-    Json::Value value;
-    std::string errors;
-    Json::parseFromStream(builder, stream, &value, &errors);
-
-    return value;
+    return tripsplit::shared::parseJson(text).value_or(Json::Value());
 }
 
 // The message of the ValidationError thrown by fromJson, or "" if it does not throw.

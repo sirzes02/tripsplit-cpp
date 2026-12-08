@@ -185,7 +185,8 @@ Migrations run with foreign keys off (table rebuilds need it); after applying th
 ## Architecture
 
 The reasons behind the main design choices (stack, layers, migrations, errors, API docs, pagination, logs) are
-recorded in [`docs/adr/`](docs/adr/README.md).
+recorded in [`docs/adr/`](docs/adr/README.md), along with the API conventions (optimistic concurrency, idempotency
+keys, unique values).
 
 Each feature lives in `src/features/<feature>/` and is split into three layers:
 
@@ -200,25 +201,33 @@ src/
 ├── app/                 configuration, dependency wiring, build info
 ├── api/                 HTTP pieces every controller uses
 │   ├── ErrorResponses     standard error body, Drogon's own errors
-│   ├── concurrency/       ETag: version ↔ ETag / If-Match
 │   ├── ExceptionHandler   domain exceptions → HTTP status codes
+│   ├── RequestBody        requireJsonBody: the request body as JSON, or 400
+│   ├── Responses          makeVersionedResponse (body + ETag), makeNoContentResponse (204)
+│   ├── concurrency/       ETag: version ↔ ETag / If-Match
 │   ├── idempotency/       IdempotentRequests: Idempotency-Key on POST
+│   ├── json/              JsonFields: requireObject, requireString, requireDate for DTOs
 │   ├── logging/           RequestLogging: X-Request-Id and one JSON log line per request
 │   └── pagination/        PageQuery (?limit=&cursor=), PageJson ({ items, nextCursor }), CursorCodec
-├── shared/              pure C++ helpers, no HTTP
-│   ├── db/                SqliteMigrator, SqlitePragmas
-│   ├── errors/            DomainError, ValidationError, NotFoundError, VersionConflictError
+├── shared/              helpers with no HTTP
+│   ├── db/                SqliteMigrator, SqlitePragmas, and the Sqlite*Repository helpers: KeysetPage
+│   │                      (findPage), VersionedRows (find by id, versioned delete, 412 check), StoredValues
+│   ├── errors/            DomainError, ValidationError, NotFoundError, ConflictError, VersionConflictError
 │   ├── idempotency/       IdempotencyStore and its SQLite implementation
+│   ├── ids/               IdGenerator, UuidV7Generator: time-ordered ids for new entities
 │   ├── pagination/        Cursor, Page<T>, PageRequest (limit rules)
 │   ├── text/              trim, characterCount
-│   └── time/              date and timestamp formats, Clock (SystemClock in the server)
+│   ├── time/              date and timestamp formats, Clock (SystemClock in the server)
+│   └── validation/        requireText: required text with a maximum length
 └── features/<feature>/  domain, data and api of each feature
 ```
 
-A paginated list only needs its own `findPage` query in the repository: the controller reads the request with
-`api::PageQuery`, the use case gets a `shared::PageRequest`, and the response is written with `api::PageJson`.
+A paginated list only needs a one-line `findPage` in the repository, built on `shared::findKeysetPage`: the controller
+reads the request with `api::PageQuery`, the use case gets a `shared::PageRequest`, and the response is written with
+`api::PageJson`.
 
-`AppDependencies` (`src/app/`) builds repositories and use cases once. `main.cc` creates the
+`AppDependencies` (`src/app/`) builds repositories and use cases once. Each feature groups its use cases in a
+`<Feature>UseCases` struct (`TripUseCases`, `UserUseCases`) that its controller receives whole. `main.cc` creates the
 controllers from it and registers them with `drogon::app().registerController(...)`.
 Async work uses C++20 coroutines (`drogon::Task<>`, `co_await`).
 
@@ -273,12 +282,18 @@ its file does not, CI fails.
 
 ```text
 hurl/
-├── local.env            # variables for a local server (host)
-├── health.hurl          # GET /health and /health/ready
-└── trips/
-    ├── crud.hurl        # create, list, get, update and delete a trip
-    ├── pagination.hurl  # limit, cursor and their errors
-    └── errors.hurl      # 400 and 404 responses
+├── local.env              # variables for a local server (host)
+├── health.hurl            # GET /health and /health/ready
+├── trips/
+│   ├── crud.hurl          # create, list, get, update and delete a trip
+│   ├── pagination.hurl    # limit, cursor and their errors
+│   ├── idempotency.hurl   # Idempotency-Key retries, reuse and invalid keys
+│   └── errors.hurl        # 400, 404, 405 and 412 responses
+└── users/
+    ├── crud.hurl          # create, list, get, update and delete a user
+    ├── pagination.hurl    # limit, cursor and their errors
+    ├── idempotency.hurl   # a retry returns the same user instead of a 409
+    └── errors.hurl        # 400, 404, 409 (email already used) and 412 responses
 ```
 
 ### Conventions
@@ -293,7 +308,7 @@ hurl/
 - `POST` accepts an optional `Idempotency-Key` header (a UUID per operation). If the response is lost, retry with
   the same key: you get the first response again (`Idempotent-Replayed: true`) instead of a duplicate. Reusing a key
   for a different body is `422 idempotency_key_reused`; retrying while the first request is still running is
-  `409 request_in_progress`. Keys are remembered for 24 hours. See `hurl/trips/idempotency.hurl`.
+  `409 request_in_progress`. Keys are remembered for 24 hours. See `hurl/trips/idempotency.hurl` and `hurl/users/idempotency.hurl`.
 - Lists are paginated with a cursor, newest first:
 
   ```text
@@ -302,8 +317,8 @@ hurl/
   ```
 
   `limit` is 1–100 (default 20). Pass the `nextCursor` of a response to get the next page; `null` means there are no
-  more. The cursor is opaque: do not build or modify it. Trips created while paginating do not shift the pages, so no
-  trip is repeated or skipped.
+  more. The cursor is opaque: do not build or modify it. Items created while paginating do not shift the pages, so no
+  item is repeated or skipped. `GET /api/v1/users` works the same way, with the items under `"users"`.
 - Errors always have this shape:
 
   ```json
@@ -315,16 +330,19 @@ hurl/
   | 400    | `validation_error`   | Invalid JSON, wrong field type, rule broken |
   | 404    | `not_found`          | The resource or the route does not exist    |
   | 405    | `method_not_allowed` | The route exists, but not with that method  |
+  | 409    | `conflict`           | A unique value is taken (a user's email)    |
   | 409    | `request_in_progress` | Same `Idempotency-Key` while the first request runs |
   | 412    | `version_conflict`   | `If-Match` has an old version               |
-  | 422    | `idempotency_key_reused` | `Idempotency-Key` already used for another request |
   | 413    | `payload_too_large`  | The body is larger than 1 MB                |
+  | 422    | `idempotency_key_reused` | `Idempotency-Key` already used for another request |
   | 500    | `internal_error`     | Unexpected error; details are only logged   |
 
   Errors generated by Drogon itself (unknown routes, wrong methods) are converted to this shape in
   `src/api/ErrorResponses.cc`.
-- Text fields (`name`, `destination`) are trimmed before they are validated and stored, and must have 1 to 64
-  characters (characters, not bytes: `"Bogotá"` counts 6).
+- Text fields (a trip's `name` and `destination`, a user's `name`) are trimmed before they are validated and stored,
+  and must have 1 to 64 characters (characters, not bytes: `"Bogotá"` counts 6).
+- A user's `email` is trimmed and stored in lowercase, has at most 254 characters, must look like an address
+  (`name@domain.tld`) and must be unique: another user with the same email is `409 conflict`.
 
 ### Endpoints
 
@@ -337,6 +355,11 @@ hurl/
 | `GET`    | `/api/v1/trips/{tripId}` | 200     | Get a trip            |
 | `PUT`    | `/api/v1/trips/{tripId}` | 200     | Replace a trip        |
 | `DELETE` | `/api/v1/trips/{tripId}` | 204     | Delete a trip         |
+| `GET`    | `/api/v1/users`          | 200     | List users (paginated) |
+| `POST`   | `/api/v1/users`          | 201     | Create a user         |
+| `GET`    | `/api/v1/users/{userId}` | 200     | Get a user            |
+| `PUT`    | `/api/v1/users/{userId}` | 200     | Replace a user        |
+| `DELETE` | `/api/v1/users/{userId}` | 204     | Delete a user         |
 
 Open the `.hurl` files for the exact request bodies and responses.
 
@@ -361,7 +384,7 @@ hurl --variables-file hurl/local.env --to-entry 1 --verbose hurl/trips/crud.hurl
 hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl" --report-html build/hurl-report
 ```
 
-The API tests use the local database. `crud.hurl` deletes the trip it creates, but a failed run can leave it behind.
+The API tests use the local database. Each file deletes what it creates, but a failed run can leave rows behind.
 
 ### Adding an endpoint
 

@@ -29,20 +29,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Find Homebrew cache
-        id: brew-cache
-        run: echo "path=$(brew --cache)/downloads" >> "$GITHUB_OUTPUT"
-
-      # Bottles downloaded by earlier runs; a new key is saved when this file changes (new formulas)
-      - name: Cache Homebrew downloads
-        uses: actions/cache@v4
+      # Local action: needs the checkout above (.github/actions/setup)
+      - name: Set up build tools
+        uses: ./.github/actions/setup
         with:
-          path: ${{ steps.brew-cache.outputs.path }}
-          key: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/tests.yml') }}
-          restore-keys: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install dependencies
-        run: brew install drogon ninja hurl clang-format
+          formulas: drogon ninja hurl clang-format
 
       - name: Check formatting
         if: matrix.preset == 'dev'
@@ -81,20 +72,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Find Homebrew cache
-        id: brew-cache
-        run: echo "path=$(brew --cache)/downloads" >> "$GITHUB_OUTPUT"
-
-      # Bottles downloaded by earlier runs; a new key is saved when this file changes (new formulas)
-      - name: Cache Homebrew downloads
-        uses: actions/cache@v4
+      - name: Set up build tools
+        uses: ./.github/actions/setup
         with:
-          path: ${{ steps.brew-cache.outputs.path }}
-          key: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/tests.yml') }}
-          restore-keys: brew-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Install dependencies
-        run: brew install drogon ninja hurl
+          formulas: drogon ninja hurl
 
       # pipefail: without it the step would pass even when coverage.sh fails, since tee succeeds
       - name: Measure coverage

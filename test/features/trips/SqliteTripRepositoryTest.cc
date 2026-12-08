@@ -11,6 +11,7 @@
 #include <drogon/utils/coroutine.h>
 
 #include "shared/errors/VersionConflictError.h"
+#include "shared/ids/UuidV7Generator.h"
 #include "support/FixedClock.h"
 #include "support/TestDatabase.h"
 #include "support/TripTestData.h"
@@ -20,6 +21,7 @@
 namespace {
 
 using tripsplit::shared::Cursor;
+using tripsplit::shared::UuidV7Generator;
 using tripsplit::shared::VersionConflictError;
 using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
@@ -36,7 +38,7 @@ const std::chrono::sys_seconds kNow =
 
 SqliteTripRepository makeRepository(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
     clearTable("trips");
-    return SqliteTripRepository(std::move(clock), kTestDbClientName);
+    return SqliteTripRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
 }
 
 // Inserts a row with a fixed created_at, to test ordering without depending on the clock.
@@ -119,6 +121,20 @@ DROGON_TEST(SqliteTripRepositoryFindPageBreaksTiesById) {
     CHECK(page.items[0].id == "trip-c");
     CHECK(page.items[1].id == "trip-b");
     CHECK(page.items[2].id == "trip-a");
+}
+
+DROGON_TEST(SqliteTripRepositoryFindPageKeepsCreationOrderWithinTheSameSecond) {
+    auto repository = makeRepository(); // the clock does not move: the three trips share createdAt
+    const auto first = drogon::sync_wait(repository.create(makeNewTrip()));
+    const auto second = drogon::sync_wait(repository.create(makeNewTrip()));
+    const auto third = drogon::sync_wait(repository.create(makeNewTrip()));
+
+    const auto page = drogon::sync_wait(repository.findPage(10, std::nullopt));
+
+    REQUIRE(page.items.size() == 3);
+    CHECK(page.items[0].id == third.id);
+    CHECK(page.items[1].id == second.id);
+    CHECK(page.items[2].id == first.id);
 }
 
 DROGON_TEST(SqliteTripRepositoryFindPageStopsAtLimitAndReturnsCursor) {

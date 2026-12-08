@@ -5,7 +5,8 @@
 
 #include <drogon/HttpAppFramework.h>
 #include <json/value.h>
-#include <json/writer.h>
+
+#include "shared/json/JsonText.h"
 
 namespace tripsplit::api {
 
@@ -37,7 +38,7 @@ ErrorDescription describe(drogon::HttpStatusCode status) {
     }
 
     if (static_cast<int>(status) >= 500) {
-        return {"internal_error", "Something went wrong"};
+        return {"internal_error", "something went wrong"};
     }
 
     return {"bad_request", "the request could not be processed"};
@@ -53,27 +54,35 @@ drogon::HttpResponsePtr makeErrorResponse(drogon::HttpStatusCode status, const s
     return response;
 }
 
+drogon::HttpResponsePtr makeErrorResponse(drogon::HttpStatusCode status) {
+    const auto error = describe(status);
+
+    return makeErrorResponse(status, error.code, error.message);
+}
+
+void applyStandardErrorBody(const drogon::HttpResponsePtr& response) {
+    if (static_cast<int>(response->statusCode()) < 400 || response->contentType() == drogon::CT_APPLICATION_JSON) {
+        return;
+    }
+
+    const auto error = describe(response->statusCode());
+    response->setBody(shared::toCompactJson(makeErrorBody(error.code, error.message)));
+    response->setContentTypeCode(drogon::CT_APPLICATION_JSON);
+}
+
 void registerErrorResponses() {
     // Unknown routes get a fresh response per request (a custom 404 page would be one shared object, so per-request
     // headers such as X-Request-Id could not be added to it safely).
     drogon::app().setDefaultHandler(
         [](const drogon::HttpRequestPtr& /*request*/, std::function<void(const drogon::HttpResponsePtr&)>&& callback) {
-            const auto notFound = describe(drogon::k404NotFound);
-            callback(makeErrorResponse(drogon::k404NotFound, notFound.code, notFound.message));
+            callback(makeErrorResponse(drogon::k404NotFound));
         });
 
     // Any other error response that is not JSON yet (405, ...) gets the standard body.
-    drogon::app().registerPreSendingAdvice([](const drogon::HttpRequestPtr& /*request*/,
-                                              const drogon::HttpResponsePtr& response) {
-        if (static_cast<int>(response->statusCode()) < 400 || response->contentType() == drogon::CT_APPLICATION_JSON) {
-            return;
-        }
-
-        const auto error = describe(response->statusCode());
-        const Json::StreamWriterBuilder writer;
-        response->setBody(Json::writeString(writer, makeErrorBody(error.code, error.message)));
-        response->setContentTypeCode(drogon::CT_APPLICATION_JSON);
-    });
+    drogon::app().registerPreSendingAdvice(
+        [](const drogon::HttpRequestPtr& /*request*/, const drogon::HttpResponsePtr& response) {
+            applyStandardErrorBody(response);
+        });
 }
 
 } // namespace tripsplit::api

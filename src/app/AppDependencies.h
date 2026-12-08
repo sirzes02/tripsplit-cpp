@@ -8,6 +8,7 @@
 #include "features/trips/domain/usecases/TripUseCases.h"
 #include "features/users/domain/usecases/UserUseCases.h"
 #include "shared/idempotency/IdempotencyStore.h"
+#include "shared/ids/IdGenerator.h"
 #include "shared/time/Clock.h"
 
 namespace tripsplit::app {
@@ -26,8 +27,9 @@ public:
     }
 
 private:
-    // Members are built in this order: the clock first, since the repositories use it
+    // Members are built in this order: the clock and the id generator first, since the repositories use them
     std::shared_ptr<const shared::Clock> clock_;
+    std::shared_ptr<shared::IdGenerator> idGenerator_;
     std::shared_ptr<shared::IdempotencyStore> idempotencyStore_;
     std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
 

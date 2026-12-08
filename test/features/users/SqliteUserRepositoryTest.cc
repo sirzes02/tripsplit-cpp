@@ -11,6 +11,7 @@
 
 #include "shared/errors/ConflictError.h"
 #include "shared/errors/VersionConflictError.h"
+#include "shared/ids/UuidV7Generator.h"
 #include "support/FixedClock.h"
 #include "support/TestDatabase.h"
 #include "support/UserTestData.h"
@@ -20,6 +21,7 @@
 namespace {
 
 using tripsplit::shared::ConflictError;
+using tripsplit::shared::UuidV7Generator;
 using tripsplit::shared::VersionConflictError;
 using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
@@ -35,7 +37,7 @@ const std::chrono::sys_seconds kNow =
 
 SqliteUserRepository makeRepository(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
     clearTable("users");
-    return SqliteUserRepository(std::move(clock), kTestDbClientName);
+    return SqliteUserRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
 }
 
 // Inserts a row with a fixed created_at, to test ordering without depending on the clock.

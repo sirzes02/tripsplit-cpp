@@ -1,12 +1,12 @@
 #include "api/logging/RequestLogging.h"
 
-#include <sstream>
 #include <string>
 
 #include <drogon/HttpRequest.h>
 #include <drogon/drogon_test.h>
-#include <json/reader.h>
 #include <json/value.h>
+
+#include "shared/json/JsonText.h"
 
 namespace {
 
@@ -18,13 +18,7 @@ using tripsplit::api::RequestLogEntry;
 using tripsplit::api::resolveRequestId;
 
 Json::Value parseLine(const std::string& line) {
-    Json::Value value;
-    const Json::CharReaderBuilder reader;
-    std::string errors;
-    std::istringstream stream(line);
-    (void)Json::parseFromStream(reader, stream, &value, &errors);
-
-    return value;
+    return tripsplit::shared::parseJson(line).value_or(Json::Value());
 }
 
 } // namespace

@@ -15,6 +15,7 @@ explain *why* the code is the way it is, which the code itself cannot say.
 | [0008](0008-optimistic-concurrency.md)     | Optimistic concurrency: version, ETag, If-Match   | Accepted |
 | [0009](0009-idempotency-keys.md)           | Idempotency-Key for safe retries of POST          | Accepted |
 | [0010](0010-unique-constraints.md)         | Unique values enforced by the database, as 409    | Accepted |
+| [0011](0011-time-ordered-ids.md)           | Time-ordered ids (UUIDv7)                         | Accepted |
 
 ## Adding a decision
 

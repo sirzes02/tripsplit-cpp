@@ -11,7 +11,6 @@
 #include <drogon/HttpAppFramework.h>
 #include <drogon/orm/CoroMapper.h>
 #include <drogon/orm/Exception.h>
-#include <drogon/utils/Utilities.h>
 
 #include "Users.h"
 #include "features/users/data/mappers/UserMapper.h"
@@ -46,13 +45,14 @@ void throwIfEmailTaken(const drogon::orm::DrogonDbException& error) {
 
 } // namespace
 
-SqliteUserRepository::SqliteUserRepository(std::shared_ptr<const shared::Clock> clock, std::string dbClientName)
-    : clock_(std::move(clock)), dbClientName_(std::move(dbClientName)) {}
+SqliteUserRepository::SqliteUserRepository(std::shared_ptr<const shared::Clock> clock,
+                                           std::shared_ptr<shared::IdGenerator> idGenerator, std::string dbClientName)
+    : clock_(std::move(clock)), idGenerator_(std::move(idGenerator)), dbClientName_(std::move(dbClientName)) {}
 
 drogon::Task<User> SqliteUserRepository::create(NewUser newUser) {
     const auto now = clock_->now();
     const User user{
-        .id = drogon::utils::getUuid(),
+        .id = idGenerator_->newId(),
         .name = std::move(newUser.name),
         .email = std::move(newUser.email),
         .createdAt = now,

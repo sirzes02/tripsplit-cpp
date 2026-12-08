@@ -8,10 +8,9 @@
 #include <utility>
 
 #include <drogon/HttpAppFramework.h>
-#include <json/reader.h>
 #include <json/value.h>
-#include <json/writer.h>
 
+#include "shared/json/JsonText.h"
 #include "shared/time/DateFormat.h"
 
 namespace tripsplit::shared {
@@ -24,24 +23,19 @@ std::string headersToJson(const std::map<std::string, std::string>& headers) {
         json[name] = value;
     }
 
-    Json::StreamWriterBuilder writer;
-    writer["indentation"] = "";
-    return Json::writeString(writer, json);
+    return toCompactJson(json);
 }
 
 std::map<std::string, std::string> headersFromJson(const std::string& text) {
-    Json::Value json;
-    std::string errors;
-    const Json::CharReaderBuilder builder;
-    const std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
+    const auto json = parseJson(text);
 
     std::map<std::string, std::string> headers;
-    if (!reader->parse(text.data(), text.data() + text.size(), &json, &errors) || !json.isObject()) {
+    if (!json || !json->isObject()) {
         return headers;
     }
 
-    for (const auto& name : json.getMemberNames()) {
-        headers[name] = json[name].asString();
+    for (const auto& name : json->getMemberNames()) {
+        headers[name] = (*json)[name].asString();
     }
 
     return headers;
