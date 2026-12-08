@@ -4,6 +4,8 @@
 #include <string>
 #include <utility>
 
+#include "api/pagination/PageJson.h"
+#include "api/pagination/PageQuery.h"
 #include "features/trips/api/dto/TripDto.h"
 #include "features/trips/domain/usecases/CreateTripUseCase.h"
 #include "features/trips/domain/usecases/DeleteTripUseCase.h"
@@ -35,9 +37,11 @@ TripsController::TripsController(std::shared_ptr<CreateTripUseCase> createTrip,
     : listTrips_(std::move(listTrips)), createTrip_(std::move(createTrip)), getTrip_(std::move(getTrip)),
       updateTrip_(std::move(updateTrip)), deleteTrip_(std::move(deleteTrip)) {}
 
-drogon::Task<drogon::HttpResponsePtr> TripsController::list(drogon::HttpRequestPtr _) {
-    const auto trips = co_await listTrips_->execute();
-    co_return drogon::HttpResponse::newHttpJsonResponse(TripDto::toJson(trips));
+drogon::Task<drogon::HttpResponsePtr> TripsController::list(drogon::HttpRequestPtr request) {
+    const auto page = co_await listTrips_->execute(api::PageQuery::fromRequest(request));
+    const auto body = api::PageJson::toJson(page, "trips", [](const Trip& trip) { return TripDto::toJson(trip); });
+
+    co_return drogon::HttpResponse::newHttpJsonResponse(body);
 }
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::create(drogon::HttpRequestPtr request) {

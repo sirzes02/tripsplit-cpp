@@ -1,5 +1,6 @@
 #include "api/ErrorResponses.h"
 
+#include <functional>
 #include <string>
 
 #include <drogon/HttpAppFramework.h>
@@ -53,10 +54,13 @@ drogon::HttpResponsePtr makeErrorResponse(drogon::HttpStatusCode status, const s
 }
 
 void registerErrorResponses() {
-    // Unknown routes: Drogon shares one 404 response object between requests, so it is replaced here
-    // instead of being edited in the advice below.
-    const auto notFound = describe(drogon::k404NotFound);
-    drogon::app().setCustom404Page(makeErrorResponse(drogon::k404NotFound, notFound.code, notFound.message));
+    // Unknown routes get a fresh response per request (a custom 404 page would be one shared object, so per-request
+    // headers such as X-Request-Id could not be added to it safely).
+    drogon::app().setDefaultHandler(
+        [](const drogon::HttpRequestPtr& /*request*/, std::function<void(const drogon::HttpResponsePtr&)>&& callback) {
+            const auto notFound = describe(drogon::k404NotFound);
+            callback(makeErrorResponse(drogon::k404NotFound, notFound.code, notFound.message));
+        });
 
     // Any other error response that is not JSON yet (405, ...) gets the standard body.
     drogon::app().registerPreSendingAdvice([](const drogon::HttpRequestPtr& /*request*/,

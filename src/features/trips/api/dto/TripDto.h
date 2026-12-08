@@ -1,7 +1,5 @@
 #pragma once
 
-#include <vector>
-
 #include <json/value.h>
 
 #include "features/trips/domain/models/NewTrip.h"
@@ -9,10 +7,10 @@
 
 namespace tripsplit::trips {
 
+// Request and response bodies of the trips API. Lists use api::PageJson with toJson(Trip) for each item.
 struct TripDto {
     [[nodiscard]] static NewTrip fromJson(const Json::Value& json);
     [[nodiscard]] static Json::Value toJson(const Trip& trip);
-    [[nodiscard]] static Json::Value toJson(const std::vector<Trip>& trips);
 };
 
 } // namespace tripsplit::trips

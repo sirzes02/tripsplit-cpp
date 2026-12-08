@@ -1,4 +1,4 @@
-#include "features/trips/domain/models/TripValidator.h"
+#include "features/trips/domain/validators/TripValidator.h"
 
 #include <string>
 #include <utility>

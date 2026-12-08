@@ -110,6 +110,25 @@ TRIPSPLIT_PORT=8080 TRIPSPLIT_LOG_LEVEL=INFO ./build/tripsplit
 
 An empty variable counts as unset. If a value is invalid, the server logs which variable is wrong and exits.
 
+## Request logs and request ids
+
+Every response has an `X-Request-Id` header. If the client sends a valid `X-Request-Id` (up to 128 letters, digits,
+`.`, `_`, `:` or `-`), the same value is returned; otherwise the server generates a UUID. Send your own id from the
+app to find a request in the server logs.
+
+At `INFO` level or lower, the server writes one JSON line per request:
+
+```json
+{"durationMs":1.284,"method":"GET","path":"/api/v1/trips","requestId":"5f0c…","status":200,"time":"2026-12-08T10:00:00.123456Z"}
+```
+
+`path` never includes the query string. Unexpected errors (500) are logged with the same id:
+`[5f0c…] GET /api/v1/trips failed: ...`. To read only the access lines:
+
+```sh
+./build/tripsplit | grep '^{' | jq 'select(.status >= 400)'
+```
+
 ## Database migrations
 
 The SQLite database (`data/tripsplit.db`) is not committed. On startup, before accepting requests, the server creates it
@@ -129,9 +148,31 @@ sqlite3 data/tripsplit.db "SELECT * FROM schema_migrations"
 
 Each feature lives in `src/features/<feature>/` and is split into three layers:
 
-- `domain`: models, repository interfaces and use cases. Pure C++, no Drogon includes.
+- `domain`: models, validators, repository interfaces and use cases. Pure C++, no Drogon includes.
 - `data`: `Sqlite*Repository` implementations and mappers on top of the Drogon ORM.
 - `api`: controllers and DTOs that translate between JSON and the domain.
+
+Code shared by every feature lives outside `features/`:
+
+```text
+src/
+├── app/                 configuration, dependency wiring, build info
+├── api/                 HTTP pieces every controller uses
+│   ├── ErrorResponses     standard error body, Drogon's own errors
+│   ├── ExceptionHandler   domain exceptions → HTTP status codes
+│   ├── logging/           RequestLogging: X-Request-Id and one JSON log line per request
+│   └── pagination/        PageQuery (?limit=&cursor=), PageJson ({ items, nextCursor }), CursorCodec
+├── shared/              pure C++ helpers, no HTTP
+│   ├── db/                SqliteMigrator
+│   ├── errors/            DomainError, ValidationError, NotFoundError
+│   ├── pagination/        Cursor, Page<T>, PageRequest (limit rules)
+│   ├── text/              trim, characterCount
+│   └── time/              date and timestamp formats
+└── features/<feature>/  domain, data and api of each feature
+```
+
+A paginated list only needs its own `findPage` query in the repository: the controller reads the request with
+`api::PageQuery`, the use case gets a `shared::PageRequest`, and the response is written with `api::PageJson`.
 
 `AppDependencies` (`src/app/`) builds repositories and use cases once. `main.cc` creates the
 controllers from it and registers them with `drogon::app().registerController(...)`.
@@ -181,6 +222,7 @@ hurl/
 ├── health.hurl          # GET /health and /health/ready
 └── trips/
     ├── crud.hurl        # create, list, get, update and delete a trip
+    ├── pagination.hurl  # limit, cursor and their errors
     └── errors.hurl      # 400 and 404 responses
 ```
 
@@ -189,6 +231,16 @@ hurl/
 - Base path: `/api/v1/<feature>`. Request and response bodies are JSON; send `Content-Type: application/json`.
 - Dates use `YYYY-MM-DD`; timestamps (`createdAt`) are ISO-8601 UTC.
 - `PUT` replaces the whole resource: send every field.
+- Lists are paginated with a cursor, newest first:
+
+  ```text
+  GET /api/v1/trips?limit=20                       → { "trips": [...], "nextCursor": "MjAyNi0x..." }
+  GET /api/v1/trips?limit=20&cursor=MjAyNi0x...    → { "trips": [...], "nextCursor": null }
+  ```
+
+  `limit` is 1–100 (default 20). Pass the `nextCursor` of a response to get the next page; `null` means there are no
+  more. The cursor is opaque: do not build or modify it. Trips created while paginating do not shift the pages, so no
+  trip is repeated or skipped.
 - Errors always have this shape:
 
   ```json
@@ -214,7 +266,7 @@ hurl/
 | -------- | ------------------------ | ------- | --------------------- |
 | `GET`    | `/health`                | 200     | Liveness, version and commit |
 | `GET`    | `/health/ready`          | 200/503 | Readiness (database)  |
-| `GET`    | `/api/v1/trips`          | 200     | List trips            |
+| `GET`    | `/api/v1/trips`          | 200     | List trips (paginated) |
 | `POST`   | `/api/v1/trips`          | 201     | Create a trip         |
 | `GET`    | `/api/v1/trips/{tripId}` | 200     | Get a trip            |
 | `PUT`    | `/api/v1/trips/{tripId}` | 200     | Replace a trip        |

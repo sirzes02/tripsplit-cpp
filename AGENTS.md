@@ -59,6 +59,10 @@
 - Named `<Feature>Controller`, routes under `/api/v1/<feature>`. The only exception is `HealthController` (`/health`, `/health/ready`).
 - A new external dependency the server needs (another database, a third-party API) gets its own check in the `health` feature and is reported by `/health/ready`.
 - Error body: `{ "error": { "code": "...", "message": "..." } }`. Build it with `makeErrorResponse` (`src/api/ErrorResponses.h`); errors Drogon generates itself are converted there too.
+- Every response gets an `X-Request-Id` and one JSON access log line (`src/api/logging/RequestLogging.cc`). Do not add per-request logging in controllers; when logging an error for a request, include `requestIdOf(request)`.
+- List endpoints use keyset (cursor) pagination with the shared pieces, never feature copies: `api::PageQuery::fromRequest` → use case taking `shared::PageRequest` → repository `findPage(limit, after)` returning `shared::Page<T>` → `api::PageJson::toJson(page, "<items>", ...)`. Order by a timestamp plus the id so the order is total, and back it with an index.
+- DTOs (`<Feature>Dto`) only convert request and response bodies; query parameters and pagination are not their job.
+- Validators live in `domain/validators/`, not in `domain/models/`.
 - Every route is documented and tested in `hurl/<feature>/` (happy path in `crud.hurl`, errors in `errors.hurl`). Add or update those requests in the same change as the route.
 
 ## Build workflow

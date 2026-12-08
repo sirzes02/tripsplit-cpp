@@ -82,6 +82,7 @@ HTTP 404
 [Asserts]
 jsonpath "$.error.code" == "not_found"
 jsonpath "$.error.message" == "route not found"
+header "X-Request-Id" exists
 
 # 405: the route exists but not with this method
 PATCH {{host}}/api/v1/trips

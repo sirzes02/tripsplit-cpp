@@ -6,6 +6,7 @@
 
 #include "api/ErrorResponses.h"
 #include "api/ExceptionHandler.h"
+#include "api/logging/RequestLogging.h"
 #include "app/AppConfig.h"
 #include "app/AppDependencies.h"
 #include "features/health/api/controllers/HealthController.h"
@@ -38,6 +39,7 @@ int main() {
         dependencies.updateTripUseCase(), dependencies.deleteTripUseCase()));
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
     tripsplit::api::registerErrorResponses();
+    tripsplit::api::registerRequestLogging();
 
     drogon::app().run();
     return 0;

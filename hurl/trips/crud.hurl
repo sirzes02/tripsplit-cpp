@@ -25,7 +25,7 @@ jsonpath "$.endDate" == "2027-01-15"
 jsonpath "$.createdAt" isIsoDate
 
 # --- List trips -----------------------------------------------------------
-# The list is wrapped in { "trips": [...] }.
+# Paginated, newest first: { "trips": [...], "nextCursor": ... }. See pagination.hurl.
 GET {{host}}/api/v1/trips
 HTTP 200
 [Asserts]

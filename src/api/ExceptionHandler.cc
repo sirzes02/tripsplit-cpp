@@ -5,6 +5,7 @@
 #include <trantor/utils/Logger.h>
 
 #include "api/ErrorResponses.h"
+#include "api/logging/RequestLogging.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
 
@@ -23,7 +24,8 @@ void handleException(const std::exception& exception, const drogon::HttpRequestP
     }
 
     // Unexpected errors (database, bugs): log the details, never send them to the client.
-    LOG_ERROR << request->methodString() << " " << request->path() << " failed: " << exception.what();
+    LOG_ERROR << "[" << requestIdOf(request) << "] " << request->methodString() << " " << request->path()
+              << " failed: " << exception.what();
     callback(makeErrorResponse(drogon::k500InternalServerError, "internal_error", "Something went wrong"));
 }
 

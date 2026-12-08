@@ -3,7 +3,6 @@
 #include <chrono>
 #include <sstream>
 #include <string>
-#include <vector>
 
 #include <drogon/drogon_test.h>
 #include <json/reader.h>
@@ -15,7 +14,6 @@
 namespace {
 
 using tripsplit::shared::ValidationError;
-using tripsplit::trips::Trip;
 using tripsplit::trips::TripDto;
 using tripsplit::trips::testdata::date;
 using tripsplit::trips::testdata::makeTrip;
@@ -104,22 +102,4 @@ DROGON_TEST(TripDtoToJsonWritesAllFields) {
     CHECK(json["startDate"].asString() == "2027-01-10");
     CHECK(json["endDate"].asString() == "2027-01-15");
     CHECK(json["createdAt"].asString() == "2026-12-08T07:01:55Z");
-}
-
-DROGON_TEST(TripDtoToJsonWrapsListInTrips) {
-    const std::vector<Trip> trips{makeTrip("trip-1"), makeTrip("trip-2")};
-
-    const auto json = TripDto::toJson(trips);
-
-    REQUIRE(json["trips"].isArray());
-    CHECK(json["trips"].size() == 2);
-    CHECK(json["trips"][Json::ArrayIndex{1}]["id"].asString() == "trip-2");
-}
-
-DROGON_TEST(TripDtoToJsonWritesEmptyListAsArray) {
-    const auto json = TripDto::toJson(std::vector<Trip>{});
-
-    // An empty array, not null: clients can always iterate "trips"
-    CHECK(json["trips"].isArray());
-    CHECK(json["trips"].empty());
 }

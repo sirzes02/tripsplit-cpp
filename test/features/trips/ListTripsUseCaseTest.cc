@@ -1,5 +1,7 @@
 #include "features/trips/domain/usecases/ListTripsUseCase.h"
 
+#include <chrono>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 
@@ -7,10 +9,16 @@
 #include <drogon/utils/coroutine.h>
 
 #include "mocks/TripRepositorySpy.h"
+#include "shared/errors/ValidationError.h"
+#include "shared/pagination/Cursor.h"
+#include "shared/pagination/PageRequest.h"
 #include "support/TripTestData.h"
 
 namespace {
 
+using tripsplit::shared::Cursor;
+using tripsplit::shared::PageRequest;
+using tripsplit::shared::ValidationError;
 using tripsplit::trips::ListTripsUseCase;
 using tripsplit::trips::TripRepositorySpy;
 using tripsplit::trips::testdata::makeTrip;
@@ -27,33 +35,58 @@ Sut makeSut() {
     return Sut{repository, ListTripsUseCase(repository)};
 }
 
+Cursor makeCursor() {
+    return Cursor{.createdAt = std::chrono::sys_seconds{std::chrono::seconds{1'800'000'000}}, .id = "trip-9"};
+}
+
 } // namespace
 
 // execute
 
-DROGON_TEST(ListTripsReturnsRepositoryTrips) {
+DROGON_TEST(ListTripsReturnsRepositoryPage) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1"), makeTrip("trip-2")};
+    sut.repository->stubbedPage.items = {makeTrip("trip-1"), makeTrip("trip-2")};
+    sut.repository->stubbedPage.nextCursor = makeCursor();
 
-    const auto trips = drogon::sync_wait(sut.useCase.execute());
+    const auto page = drogon::sync_wait(sut.useCase.execute(PageRequest{}));
 
-    REQUIRE(trips.size() == 2);
-    CHECK(trips[0].id == "trip-1");
-    CHECK(trips[1].id == "trip-2");
-    CHECK(sut.repository->findAllCallCount == 1);
+    REQUIRE(page.items.size() == 2);
+    CHECK(page.items[0].id == "trip-1");
+    CHECK(page.items[1].id == "trip-2");
+    CHECK(page.nextCursor == makeCursor());
+    CHECK(sut.repository->findPageCallCount == 1);
 }
 
-DROGON_TEST(ListTripsReturnsEmptyListWhenThereAreNoTrips) {
+DROGON_TEST(ListTripsUsesDefaultLimitWhenNotSent) {
     auto sut = makeSut();
 
-    const auto trips = drogon::sync_wait(sut.useCase.execute());
+    (void)drogon::sync_wait(sut.useCase.execute(PageRequest{}));
 
-    CHECK(trips.empty());
+    CHECK(sut.repository->lastPageLimit == std::size_t{PageRequest::kDefaultLimit});
+    CHECK(!sut.repository->lastPageAfter.has_value());
+}
+
+DROGON_TEST(ListTripsPassesLimitAndCursorToRepository) {
+    auto sut = makeSut();
+    const PageRequest request{.limit = 5, .after = makeCursor()};
+
+    (void)drogon::sync_wait(sut.useCase.execute(request));
+
+    CHECK(sut.repository->lastPageLimit == std::size_t{5});
+    CHECK(sut.repository->lastPageAfter == makeCursor());
+}
+
+DROGON_TEST(ListTripsRejectsLimitOutOfRangeWithoutQueryingRepository) {
+    auto sut = makeSut();
+    const PageRequest request{.limit = 0, .after = std::nullopt};
+
+    CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute(request)), ValidationError);
+    CHECK(sut.repository->findPageCallCount == 0);
 }
 
 DROGON_TEST(ListTripsPropagatesRepositoryErrors) {
     auto sut = makeSut();
     sut.repository->errorToThrow = std::runtime_error("database is down");
 
-    CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute()), std::runtime_error);
+    CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute(PageRequest{})), std::runtime_error);
 }

@@ -4,8 +4,8 @@
 #include <utility>
 
 #include "features/trips/domain/models/NewTrip.h"
-#include "features/trips/domain/models/TripValidator.h"
 #include "features/trips/domain/repositories/TripRepository.h"
+#include "features/trips/domain/validators/TripValidator.h"
 
 namespace tripsplit::trips {
 

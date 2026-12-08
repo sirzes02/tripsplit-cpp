@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <string>
-#include <vector>
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
@@ -54,19 +53,6 @@ Json::Value TripDto::toJson(const Trip& trip) {
     json["startDate"] = shared::formatDate(trip.startDate);
     json["endDate"] = shared::formatDate(trip.endDate);
     json["createdAt"] = shared::formatTimestamp(trip.createdAt);
-
-    return json;
-}
-
-Json::Value TripDto::toJson(const std::vector<Trip>& trips) {
-    Json::Value items(Json::arrayValue);
-
-    for (const auto& trip : trips) {
-        items.append(toJson(trip));
-    }
-
-    Json::Value json;
-    json["trips"] = items;
 
     return json;
 }

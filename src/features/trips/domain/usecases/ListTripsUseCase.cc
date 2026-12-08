@@ -2,17 +2,15 @@
 
 #include <memory>
 #include <utility>
-#include <vector>
-
-#include "features/trips/domain/models/Trip.h"
-#include "features/trips/domain/repositories/TripRepository.h"
 
 namespace tripsplit::trips {
 
 ListTripsUseCase::ListTripsUseCase(std::shared_ptr<TripRepository> repository) : repository_(std::move(repository)) {}
 
-drogon::Task<std::vector<Trip>> ListTripsUseCase::execute() const {
-    co_return co_await repository_->findAll();
+drogon::Task<shared::Page<Trip>> ListTripsUseCase::execute(shared::PageRequest request) const {
+    const auto limit = request.resolvedLimit();
+
+    co_return co_await repository_->findPage(limit, std::move(request.after));
 }
 
 } // namespace tripsplit::trips

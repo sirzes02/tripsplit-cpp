@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -10,12 +11,16 @@
 
 #include <drogon/HttpAppFramework.h>
 #include <drogon/orm/CoroMapper.h>
+#include <drogon/orm/Criteria.h>
 #include <drogon/utils/Utilities.h>
 
 #include "Trips.h"
 #include "features/trips/data/mappers/TripMapper.h"
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
+#include "shared/pagination/Cursor.h"
+#include "shared/pagination/Page.h"
+#include "shared/time/DateFormat.h"
 
 namespace tripsplit::trips {
 
@@ -36,16 +41,47 @@ drogon::Task<Trip> SqliteTripRepository::create(NewTrip newTrip) {
     co_return trip;
 }
 
-drogon::Task<std::vector<Trip>> SqliteTripRepository::findAll() {
-    drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
-    mapper.orderBy(drogon_model::sqlite3::Trips::Cols::_created_at, drogon::orm::SortOrder::DESC);
-    const auto models = co_await mapper.findAll();
+drogon::Task<shared::Page<Trip>> SqliteTripRepository::findPage(std::size_t limit,
+                                                                std::optional<shared::Cursor> after) {
+    using drogon::orm::CompareOperator;
+    using drogon::orm::Criteria;
+    using Trips = drogon_model::sqlite3::Trips;
 
-    std::vector<Trip> trips;
-    trips.reserve(models.size());
-    std::ranges::transform(models, std::back_inserter(trips), TripMapper::toDomain);
+    drogon::orm::CoroMapper<Trips> mapper(dbClient());
+    // Newest first; the id breaks ties between trips created in the same second, so the order is total
+    mapper.orderBy(Trips::Cols::_created_at, drogon::orm::SortOrder::DESC);
+    mapper.orderBy(Trips::Cols::_id, drogon::orm::SortOrder::DESC);
+    mapper.limit(limit + 1); // one extra row tells whether there is a next page
 
-    co_return trips;
+    std::vector<Trips> models;
+
+    if (after) {
+        // Keyset pagination: the rows that come after the cursor in (created_at DESC, id DESC) order.
+        // Timestamps are stored as "YYYY-MM-DDTHH:MM:SSZ", so comparing the text compares the instants.
+        const std::string createdAt = shared::formatTimestamp(after->createdAt);
+        const Criteria afterCursor = Criteria(Trips::Cols::_created_at, CompareOperator::LT, createdAt) ||
+                                     (Criteria(Trips::Cols::_created_at, CompareOperator::EQ, createdAt) &&
+                                      Criteria(Trips::Cols::_id, CompareOperator::LT, after->id));
+        models = co_await mapper.findBy(afterCursor);
+    } else {
+        models = co_await mapper.findAll();
+    }
+
+    const bool hasNextPage = models.size() > limit;
+
+    if (hasNextPage) {
+        models.erase(models.begin() + static_cast<std::ptrdiff_t>(limit), models.end());
+    }
+
+    shared::Page<Trip> page;
+    page.items.reserve(models.size());
+    std::ranges::transform(models, std::back_inserter(page.items), TripMapper::toDomain);
+
+    if (hasNextPage) {
+        page.nextCursor = shared::Cursor{.createdAt = page.items.back().createdAt, .id = page.items.back().id};
+    }
+
+    co_return page;
 }
 
 drogon::Task<std::optional<Trip>> SqliteTripRepository::findById(std::string tripId) {

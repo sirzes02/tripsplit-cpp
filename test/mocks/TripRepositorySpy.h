@@ -1,12 +1,15 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
 #include "features/trips/domain/repositories/TripRepository.h"
+#include "shared/pagination/Cursor.h"
+#include "shared/pagination/Page.h"
 
 namespace tripsplit::trips {
 
@@ -16,6 +19,7 @@ public:
     std::string stubbedId = "trip-1";
     std::chrono::sys_seconds stubbedCreatedAt{};
     std::vector<Trip> stubbedTrips;
+    shared::Page<Trip> stubbedPage;
 
     // Error Injection
     std::optional<std::runtime_error> errorToThrow;
@@ -23,7 +27,9 @@ public:
     // Call Counts
     int createCallCount = 0;
     std::optional<NewTrip> lastCreatedTrip;
-    int findAllCallCount = 0;
+    int findPageCallCount = 0;
+    std::optional<std::size_t> lastPageLimit;
+    std::optional<shared::Cursor> lastPageAfter;
     int findByIdCallCount = 0;
     std::optional<std::string> lastFoundTripId;
     int updateCallCount = 0;
@@ -50,14 +56,16 @@ public:
         };
     }
 
-    drogon::Task<std::vector<Trip>> findAll() override {
-        ++findAllCallCount;
+    drogon::Task<shared::Page<Trip>> findPage(std::size_t limit, std::optional<shared::Cursor> after) override {
+        ++findPageCallCount;
+        lastPageLimit = limit;
+        lastPageAfter = std::move(after);
 
         if (errorToThrow) {
             throw *errorToThrow;
         }
 
-        co_return stubbedTrips;
+        co_return stubbedPage;
     }
 
     drogon::Task<std::optional<Trip>> findById(std::string tripId) override {

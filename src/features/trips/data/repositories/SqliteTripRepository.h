@@ -1,8 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include <drogon/orm/DbClient.h>
 
@@ -16,7 +16,7 @@ public:
     explicit SqliteTripRepository(std::string dbClientName = "default");
 
     drogon::Task<Trip> create(NewTrip newTrip) override;
-    drogon::Task<std::vector<Trip>> findAll() override;
+    drogon::Task<shared::Page<Trip>> findPage(std::size_t limit, std::optional<shared::Cursor> after) override;
     drogon::Task<std::optional<Trip>> findById(std::string tripid) override;
     drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes) override;
     drogon::Task<bool> remove(std::string tripId) override;

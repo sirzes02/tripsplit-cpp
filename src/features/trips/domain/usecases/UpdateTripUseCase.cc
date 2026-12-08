@@ -6,8 +6,8 @@
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
-#include "features/trips/domain/models/TripValidator.h"
 #include "features/trips/domain/repositories/TripRepository.h"
+#include "features/trips/domain/validators/TripValidator.h"
 #include "shared/errors/NotFoundError.h"
 
 namespace tripsplit::trips {
