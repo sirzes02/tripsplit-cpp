@@ -27,7 +27,7 @@ llvm() {
 
 cmake --preset coverage
 cmake --build --preset coverage
-rm -f "$BUILD_DIR"/*.profraw "$PROFILE_DATA" "$SERVER_DATABASE"
+rm -f "$BUILD_DIR"/*.profraw "$PROFILE_DATA" "$SERVER_DATABASE" "$SERVER_DATABASE-wal" "$SERVER_DATABASE-shm"
 
 echo "🧪 Unit and integration tests"
 LLVM_PROFILE_FILE="$BUILD_DIR/tests.profraw" "$TEST_BINARY"

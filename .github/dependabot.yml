@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions used by the workflows up to date (actions/checkout, actions/upload-artifact, ...).
+# C++ dependencies come from Homebrew in CI, so there is nothing else for Dependabot to update.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"] # one pull request for all the actions, not one per action
+    commit-message:
+      prefix: ci # matches the commit-msg hook: "ci: bump ..."

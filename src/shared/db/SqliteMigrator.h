@@ -8,6 +8,7 @@ namespace tripsplit::shared {
 
 // Applies the pending .sql files of a directory to a SQLite database, in filename order.
 // Each migration runs in its own transaction and is recorded in the schema_migrations table.
+// Also switches the database to WAL mode, and fails if the migrations leave foreign key violations.
 class SqliteMigrator {
 public:
     SqliteMigrator(std::filesystem::path databasePath, std::filesystem::path migrationsDirectory);

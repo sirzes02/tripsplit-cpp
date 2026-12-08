@@ -1,9 +1,10 @@
 #include "features/trips/data/repositories/SqliteTripRepository.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -18,13 +19,15 @@
 #include "features/trips/data/mappers/TripMapper.h"
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
+#include "shared/errors/VersionConflictError.h"
 #include "shared/pagination/Cursor.h"
 #include "shared/pagination/Page.h"
 #include "shared/time/DateFormat.h"
 
 namespace tripsplit::trips {
 
-SqliteTripRepository::SqliteTripRepository(std::string dbClientName) : dbClientName_(std::move(dbClientName)) {}
+SqliteTripRepository::SqliteTripRepository(std::shared_ptr<const shared::Clock> clock, std::string dbClientName)
+    : clock_(std::move(clock)), dbClientName_(std::move(dbClientName)) {}
 
 drogon::Task<Trip> SqliteTripRepository::create(NewTrip newTrip) {
     Trip trip{
@@ -33,8 +36,10 @@ drogon::Task<Trip> SqliteTripRepository::create(NewTrip newTrip) {
         .destination = std::move(newTrip.destination),
         .startDate = newTrip.startDate,
         .endDate = newTrip.endDate,
-        .createdAt = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()),
+        .createdAt = clock_->now(),
     };
+    trip.updatedAt = trip.createdAt;
+    trip.version = 1;
 
     drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
     co_await mapper.insert(TripMapper::toModel(trip));
@@ -96,31 +101,54 @@ drogon::Task<std::optional<Trip>> SqliteTripRepository::findById(std::string tri
     }
 }
 
-drogon::Task<std::optional<Trip>> SqliteTripRepository::update(std::string tripId, NewTrip changes) {
-    auto existing = co_await findById(std::move(tripId));
+drogon::Task<std::optional<Trip>> SqliteTripRepository::update(std::string tripId, NewTrip changes,
+                                                               std::optional<std::int64_t> expectedVersion) {
+    const auto startDate = shared::formatDate(changes.startDate);
+    const auto endDate = shared::formatDate(changes.endDate);
+    const auto updatedAt = shared::formatTimestamp(clock_->now());
+    const auto client = dbClient();
 
-    if (!existing) {
+    // One statement checks the version and writes, so two clients cannot both update from the same version
+    const auto result =
+        expectedVersion
+            ? co_await client->execSqlCoro(
+                  "UPDATE trips SET name = ?, destination = ?, start_date = ?, end_date = ?, updated_at = ?, "
+                  "version = version + 1 WHERE id = ? AND version = ?",
+                  changes.name, changes.destination, startDate, endDate, updatedAt, tripId, *expectedVersion)
+            : co_await client->execSqlCoro(
+                  "UPDATE trips SET name = ?, destination = ?, start_date = ?, end_date = ?, updated_at = ?, "
+                  "version = version + 1 WHERE id = ?",
+                  changes.name, changes.destination, startDate, endDate, updatedAt, tripId);
+
+    if (result.affectedRows() == 0) {
+        co_await throwIfVersionConflict(tripId, expectedVersion);
         co_return std::nullopt;
     }
 
-    // Keep id and createdAt; replace the editable fields
-    Trip trip = std::move(*existing);
-    trip.name = std::move(changes.name);
-    trip.destination = std::move(changes.destination);
-    trip.startDate = changes.startDate;
-    trip.endDate = changes.endDate;
-
-    drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
-
-    co_await mapper.update(TripMapper::toModel(trip));
-    co_return trip;
+    co_return co_await findById(std::move(tripId));
 }
 
-drogon::Task<bool> SqliteTripRepository::remove(std::string tripId) {
-    drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
+drogon::Task<bool> SqliteTripRepository::remove(std::string tripId, std::optional<std::int64_t> expectedVersion) {
+    const auto client = dbClient();
 
-    const auto deletedRows = co_await mapper.deleteByPrimaryKey(tripId);
-    co_return deletedRows > 0;
+    const auto result = expectedVersion ? co_await client->execSqlCoro("DELETE FROM trips WHERE id = ? AND version = ?",
+                                                                       tripId, *expectedVersion)
+                                        : co_await client->execSqlCoro("DELETE FROM trips WHERE id = ?", tripId);
+
+    if (result.affectedRows() == 0) {
+        co_await throwIfVersionConflict(std::move(tripId), expectedVersion);
+        co_return false;
+    }
+
+    co_return true;
+}
+
+// After a write that matched no row: the trip either does not exist, or exists with another version.
+drogon::Task<> SqliteTripRepository::throwIfVersionConflict(std::string tripId,
+                                                            std::optional<std::int64_t> expectedVersion) {
+    if (expectedVersion && (co_await findById(std::move(tripId))).has_value()) {
+        throw shared::VersionConflictError("trip was changed by someone else: get it again and retry");
+    }
 }
 
 // Resolved on each call: Drogon creates its DB clients inside app().run(), after the repository is built.

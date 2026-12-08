@@ -14,6 +14,8 @@
 
 #include <json/reader.h>
 
+#include "shared/db/SqlitePragmas.h"
+
 namespace tripsplit::app {
 
 namespace {
@@ -100,6 +102,12 @@ AppConfig AppConfig::fromJson(Json::Value fileConfig, const EnvironmentLookup& e
 
     if (const auto threads = readVariable(environment, "TRIPSPLIT_THREADS")) {
         fileConfig["app"]["number_of_threads"] = parseInteger("TRIPSPLIT_THREADS", *threads, 0, 256);
+    }
+
+    // Always added in code, not in config.json: the app relies on them (foreign keys, lock waits)
+    auto& initializationQueries = fileConfig["db_clients"][kFirst]["initialization_queries"];
+    for (const auto& pragma : shared::sqliteConnectionPragmas()) {
+        initializationQueries.append(pragma);
     }
 
     AppConfig config(std::move(fileConfig));

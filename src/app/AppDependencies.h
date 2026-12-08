@@ -10,6 +10,7 @@
 #include "features/trips/domain/usecases/GetTripUseCase.h"
 #include "features/trips/domain/usecases/ListTripsUseCase.h"
 #include "features/trips/domain/usecases/UpdateTripUseCase.h"
+#include "shared/time/Clock.h"
 
 namespace tripsplit::app {
 
@@ -28,6 +29,8 @@ public:
     }
 
 private:
+    // Members are built in this order: the clock first, since the repositories use it
+    std::shared_ptr<const shared::Clock> clock_;
     std::shared_ptr<trips::TripRepository> tripRepository_;
     std::shared_ptr<trips::ListTripsUseCase> listTripsUseCase_;
     std::shared_ptr<trips::CreateTripUseCase> createTripUseCase_;

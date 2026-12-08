@@ -31,6 +31,10 @@ const std::string Trips::Cols::_end_date = "end_date";
 
 const std::string Trips::Cols::_created_at = "created_at";
 
+const std::string Trips::Cols::_updated_at = "updated_at";
+
+const std::string Trips::Cols::_version = "version";
+
 
 const std::string Trips::primaryKeyName = "id";
 
@@ -45,7 +49,9 @@ const std::vector<typename Trips::MetaData> Trips::metaData_={
 {"destination","std::string","text",0,0,0,1},
 {"start_date","std::string","text",0,0,0,1},
 {"end_date","std::string","text",0,0,0,1},
-{"created_at","std::string","text",0,0,0,1}
+{"created_at","std::string","text",0,0,0,1},
+{"updated_at","std::string","text",0,0,0,1},
+{"version","int64_t","integer",8,0,0,1}
 
 };
 const std::string &Trips::getColumnName(size_t index) noexcept(false)
@@ -100,11 +106,25 @@ Trips::Trips(const Row &r, const ssize_t indexOffset) noexcept
 
         }
 
+        if(!r["updated_at"].isNull())
+        {
+
+            updatedAt_=std::make_shared<std::string>(r["updated_at"].as<std::string>());
+
+        }
+
+        if(!r["version"].isNull())
+        {
+
+            version_=std::make_shared<int64_t>(r["version"].as<int64_t>());
+
+        }
+
     }
     else
     {
         size_t offset = (size_t)indexOffset;
-        if(offset + 6 > r.size())
+        if(offset + 8 > r.size())
         {
             LOG_FATAL << "Invalid SQL result for this model";
             return;
@@ -159,13 +179,29 @@ Trips::Trips(const Row &r, const ssize_t indexOffset) noexcept
 
         }
 
+        index = offset + 6;
+        if(!r[index].isNull())
+        {
+
+            updatedAt_=std::make_shared<std::string>(r[index].as<std::string>());
+
+        }
+
+        index = offset + 7;
+        if(!r[index].isNull())
+        {
+
+            version_=std::make_shared<int64_t>(r[index].as<int64_t>());
+
+        }
+
     }
 
 }
 
 Trips::Trips(const Json::Value &pJson, const std::vector<std::string> &pMasqueradingVector) noexcept(false)
 {
-    if(pMasqueradingVector.size() != 6)
+    if(pMasqueradingVector.size() != 8)
     {
         LOG_ERROR << "Bad masquerading vector";
         return;
@@ -222,6 +258,24 @@ Trips::Trips(const Json::Value &pJson, const std::vector<std::string> &pMasquera
         if(!pJson[pMasqueradingVector[5]].isNull())
         {
             createdAt_=std::make_shared<std::string>(pJson[pMasqueradingVector[5]].asString());
+        }
+    }
+
+    if(!pMasqueradingVector[6].empty() && pJson.isMember(pMasqueradingVector[6]))
+    {
+        dirtyFlag_[6] = true;
+        if(!pJson[pMasqueradingVector[6]].isNull())
+        {
+            updatedAt_=std::make_shared<std::string>(pJson[pMasqueradingVector[6]].asString());
+        }
+    }
+
+    if(!pMasqueradingVector[7].empty() && pJson.isMember(pMasqueradingVector[7]))
+    {
+        dirtyFlag_[7] = true;
+        if(!pJson[pMasqueradingVector[7]].isNull())
+        {
+            version_=std::make_shared<int64_t>((int64_t)pJson[pMasqueradingVector[7]].asInt64());
         }
     }
 
@@ -284,12 +338,30 @@ Trips::Trips(const Json::Value &pJson) noexcept(false)
         }
     }
 
+    if(pJson.isMember("updated_at"))
+    {
+        dirtyFlag_[6]=true;
+        if(!pJson["updated_at"].isNull())
+        {
+            updatedAt_=std::make_shared<std::string>(pJson["updated_at"].asString());
+        }
+    }
+
+    if(pJson.isMember("version"))
+    {
+        dirtyFlag_[7]=true;
+        if(!pJson["version"].isNull())
+        {
+            version_=std::make_shared<int64_t>((int64_t)pJson["version"].asInt64());
+        }
+    }
+
 }
 
 void Trips::updateByMasqueradedJson(const Json::Value &pJson,
                                             const std::vector<std::string> &pMasqueradingVector) noexcept(false)
 {
-    if(pMasqueradingVector.size() != 6)
+    if(pMasqueradingVector.size() != 8)
     {
         LOG_ERROR << "Bad masquerading vector";
         return;
@@ -348,6 +420,24 @@ void Trips::updateByMasqueradedJson(const Json::Value &pJson,
         }
     }
 
+    if(!pMasqueradingVector[6].empty() && pJson.isMember(pMasqueradingVector[6]))
+    {
+        dirtyFlag_[6] = true;
+        if(!pJson[pMasqueradingVector[6]].isNull())
+        {
+            updatedAt_=std::make_shared<std::string>(pJson[pMasqueradingVector[6]].asString());
+        }
+    }
+
+    if(!pMasqueradingVector[7].empty() && pJson.isMember(pMasqueradingVector[7]))
+    {
+        dirtyFlag_[7] = true;
+        if(!pJson[pMasqueradingVector[7]].isNull())
+        {
+            version_=std::make_shared<int64_t>((int64_t)pJson[pMasqueradingVector[7]].asInt64());
+        }
+    }
+
 }
 
 void Trips::updateByJson(const Json::Value &pJson) noexcept(false)
@@ -403,6 +493,24 @@ void Trips::updateByJson(const Json::Value &pJson) noexcept(false)
         if(!pJson["created_at"].isNull())
         {
             createdAt_=std::make_shared<std::string>(pJson["created_at"].asString());
+        }
+    }
+
+    if(pJson.isMember("updated_at"))
+    {
+        dirtyFlag_[6] = true;
+        if(!pJson["updated_at"].isNull())
+        {
+            updatedAt_=std::make_shared<std::string>(pJson["updated_at"].asString());
+        }
+    }
+
+    if(pJson.isMember("version"))
+    {
+        dirtyFlag_[7] = true;
+        if(!pJson["version"].isNull())
+        {
+            version_=std::make_shared<int64_t>((int64_t)pJson["version"].asInt64());
         }
     }
 
@@ -545,6 +653,45 @@ void Trips::setCreatedAt(std::string &&pCreatedAt) noexcept
     dirtyFlag_[5] = true;
 }
 
+const std::string &Trips::getValueOfUpdatedAt() const noexcept
+{
+    static const std::string defaultValue = std::string();
+    if(updatedAt_)
+        return *updatedAt_;
+    return defaultValue;
+}
+const std::shared_ptr<std::string> &Trips::getUpdatedAt() const noexcept
+{
+    return updatedAt_;
+}
+void Trips::setUpdatedAt(const std::string &pUpdatedAt) noexcept
+{
+    updatedAt_ = std::make_shared<std::string>(pUpdatedAt);
+    dirtyFlag_[6] = true;
+}
+void Trips::setUpdatedAt(std::string &&pUpdatedAt) noexcept
+{
+    updatedAt_ = std::make_shared<std::string>(std::move(pUpdatedAt));
+    dirtyFlag_[6] = true;
+}
+
+const int64_t &Trips::getValueOfVersion() const noexcept
+{
+    static const int64_t defaultValue = int64_t();
+    if(version_)
+        return *version_;
+    return defaultValue;
+}
+const std::shared_ptr<int64_t> &Trips::getVersion() const noexcept
+{
+    return version_;
+}
+void Trips::setVersion(const int64_t &pVersion) noexcept
+{
+    version_ = std::make_shared<int64_t>(pVersion);
+    dirtyFlag_[7] = true;
+}
+
 void Trips::updateId(const uint64_t id)
 {
 }
@@ -558,7 +705,9 @@ const std::vector<std::string> &Trips::insertColumns() noexcept
         "destination",
         "start_date",
         "end_date",
-        "created_at"
+        "created_at",
+        "updated_at",
+        "version"
 
     };
     return inCols;
@@ -639,6 +788,30 @@ void Trips::outputArgs(drogon::orm::internal::SqlBinder &binder) const
         }
     }
 
+    if(dirtyFlag_[6])
+    {
+        if(getUpdatedAt())
+        {
+            binder << getValueOfUpdatedAt();
+        }
+        else
+        {
+            binder << nullptr;
+        }
+    }
+
+    if(dirtyFlag_[7])
+    {
+        if(getVersion())
+        {
+            binder << getValueOfVersion();
+        }
+        else
+        {
+            binder << nullptr;
+        }
+    }
+
 }
 
 const std::vector<std::string> Trips::updateColumns() const
@@ -673,6 +846,16 @@ const std::vector<std::string> Trips::updateColumns() const
     if(dirtyFlag_[5])
     {
         ret.push_back(getColumnName(5));
+    }
+
+    if(dirtyFlag_[6])
+    {
+        ret.push_back(getColumnName(6));
+    }
+
+    if(dirtyFlag_[7])
+    {
+        ret.push_back(getColumnName(7));
     }
 
     return ret;
@@ -753,6 +936,30 @@ void Trips::updateArgs(drogon::orm::internal::SqlBinder &binder) const
         }
     }
 
+    if(dirtyFlag_[6])
+    {
+        if(getUpdatedAt())
+        {
+            binder << getValueOfUpdatedAt();
+        }
+        else
+        {
+            binder << nullptr;
+        }
+    }
+
+    if(dirtyFlag_[7])
+    {
+        if(getVersion())
+        {
+            binder << getValueOfVersion();
+        }
+        else
+        {
+            binder << nullptr;
+        }
+    }
+
 }
 Json::Value Trips::toJson() const
 {
@@ -824,6 +1031,28 @@ Json::Value Trips::toJson() const
         ret["created_at"]=Json::Value();
     }
 
+    if(getUpdatedAt())
+    {
+
+        ret["updated_at"]=getValueOfUpdatedAt();
+
+    }
+    else
+    {
+        ret["updated_at"]=Json::Value();
+    }
+
+    if(getVersion())
+    {
+
+        ret["version"]=(Json::Int64)getValueOfVersion();
+
+    }
+    else
+    {
+        ret["version"]=Json::Value();
+    }
+
     return ret;
 }
 
@@ -836,7 +1065,7 @@ Json::Value Trips::toMasqueradedJson(
     const std::vector<std::string> &pMasqueradingVector) const
 {
     Json::Value ret;
-    if(pMasqueradingVector.size() == 6)
+    if(pMasqueradingVector.size() == 8)
     {
 
         if(!pMasqueradingVector[0].empty())
@@ -923,6 +1152,34 @@ Json::Value Trips::toMasqueradedJson(
             }
         }
 
+        if(!pMasqueradingVector[6].empty())
+        {
+            if(getUpdatedAt())
+            {
+
+                ret[pMasqueradingVector[6]]=getValueOfUpdatedAt();
+
+            }
+            else
+            {
+                ret[pMasqueradingVector[6]]=Json::Value();
+            }
+        }
+
+        if(!pMasqueradingVector[7].empty())
+        {
+            if(getVersion())
+            {
+
+                ret[pMasqueradingVector[7]]=(Json::Int64)getValueOfVersion();
+
+            }
+            else
+            {
+                ret[pMasqueradingVector[7]]=Json::Value();
+            }
+        }
+
         return ret;
     }
     LOG_ERROR << "Masquerade failed";
@@ -991,6 +1248,28 @@ Json::Value Trips::toMasqueradedJson(
     else
     {
         ret["created_at"]=Json::Value();
+    }
+
+    if(getUpdatedAt())
+    {
+
+        ret["updated_at"]=getValueOfUpdatedAt();
+
+    }
+    else
+    {
+        ret["updated_at"]=Json::Value();
+    }
+
+    if(getVersion())
+    {
+
+        ret["version"]=(Json::Int64)getValueOfVersion();
+
+    }
+    else
+    {
+        ret["version"]=Json::Value();
     }
 
     return ret;
@@ -1071,13 +1350,25 @@ bool Trips::validateJsonForCreation(const Json::Value &pJson, std::string &err)
         return false;
     }
 
+    if(pJson.isMember("updated_at"))
+    {
+        if(!validJsonOfField(6, "updated_at", pJson["updated_at"], err, true))
+            return false;
+    }
+
+    if(pJson.isMember("version"))
+    {
+        if(!validJsonOfField(7, "version", pJson["version"], err, true))
+            return false;
+    }
+
     return true;
 }
 bool Trips::validateMasqueradedJsonForCreation(const Json::Value &pJson,
                                                const std::vector<std::string> &pMasqueradingVector,
                                                std::string &err)
 {
-    if(pMasqueradingVector.size() != 6)
+    if(pMasqueradingVector.size() != 8)
     {
         err = "Bad masquerading vector";
         return false;
@@ -1180,6 +1471,26 @@ bool Trips::validateMasqueradedJsonForCreation(const Json::Value &pJson,
 
       }
 
+      if(!pMasqueradingVector[6].empty())
+      {
+          if(pJson.isMember(pMasqueradingVector[6]))
+          {
+              if(!validJsonOfField(6, pMasqueradingVector[6], pJson[pMasqueradingVector[6]], err, true))
+                  return false;
+          }
+
+      }
+
+      if(!pMasqueradingVector[7].empty())
+      {
+          if(pJson.isMember(pMasqueradingVector[7]))
+          {
+              if(!validJsonOfField(7, pMasqueradingVector[7], pJson[pMasqueradingVector[7]], err, true))
+                  return false;
+          }
+
+      }
+
     }
     catch(const Json::LogicError &e)
     {
@@ -1233,13 +1544,25 @@ bool Trips::validateJsonForUpdate(const Json::Value &pJson, std::string &err)
             return false;
     }
 
+    if(pJson.isMember("updated_at"))
+    {
+        if(!validJsonOfField(6, "updated_at", pJson["updated_at"], err, false))
+            return false;
+    }
+
+    if(pJson.isMember("version"))
+    {
+        if(!validJsonOfField(7, "version", pJson["version"], err, false))
+            return false;
+    }
+
     return true;
 }
 bool Trips::validateMasqueradedJsonForUpdate(const Json::Value &pJson,
                                              const std::vector<std::string> &pMasqueradingVector,
                                              std::string &err)
 {
-    if(pMasqueradingVector.size() != 6)
+    if(pMasqueradingVector.size() != 8)
     {
         err = "Bad masquerading vector";
         return false;
@@ -1285,6 +1608,18 @@ bool Trips::validateMasqueradedJsonForUpdate(const Json::Value &pJson,
       if(!pMasqueradingVector[5].empty() && pJson.isMember(pMasqueradingVector[5]))
       {
           if(!validJsonOfField(5, pMasqueradingVector[5], pJson[pMasqueradingVector[5]], err, false))
+              return false;
+      }
+
+      if(!pMasqueradingVector[6].empty() && pJson.isMember(pMasqueradingVector[6]))
+      {
+          if(!validJsonOfField(6, pMasqueradingVector[6], pJson[pMasqueradingVector[6]], err, false))
+              return false;
+      }
+
+      if(!pMasqueradingVector[7].empty() && pJson.isMember(pMasqueradingVector[7]))
+      {
+          if(!validJsonOfField(7, pMasqueradingVector[7], pJson[pMasqueradingVector[7]], err, false))
               return false;
       }
 
@@ -1394,6 +1729,38 @@ bool Trips::validJsonOfField(size_t index,
             }
 
             if(!pJson.isString())
+            {
+                err="Type error in the "+fieldName+" field";
+                return false;
+            }
+
+            break;
+
+        case 6:
+
+            if(pJson.isNull())
+            {
+                err="The " + fieldName + " column cannot be null";
+                return false;
+            }
+
+            if(!pJson.isString())
+            {
+                err="Type error in the "+fieldName+" field";
+                return false;
+            }
+
+            break;
+
+        case 7:
+
+            if(pJson.isNull())
+            {
+                err="The " + fieldName + " column cannot be null";
+                return false;
+            }
+
+            if(!pJson.isInt64())
             {
                 err="Type error in the "+fieldName+" field";
                 return false;

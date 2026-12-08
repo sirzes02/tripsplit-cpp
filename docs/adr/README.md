@@ -1,0 +1,24 @@
+# Architecture decision records
+
+Each file records one decision that shapes the project: the problem, what was decided, and what it costs. They
+explain *why* the code is the way it is, which the code itself cannot say.
+
+| ADR                                        | Decision                                          | Status   |
+| ------------------------------------------ | ------------------------------------------------- | -------- |
+| [0001](0001-drogon-cpp20-sqlite.md)        | Drogon, C++20 and SQLite                          | Accepted |
+| [0002](0002-feature-layers.md)             | Three layers per feature                          | Accepted |
+| [0003](0003-sql-migrations.md)             | Plain SQL migrations applied on startup           | Accepted |
+| [0004](0004-error-format.md)               | One error format, translated in one place         | Accepted |
+| [0005](0005-hurl-api-docs.md)              | Hurl files as API documentation and tests         | Accepted |
+| [0006](0006-cursor-pagination.md)          | Keyset (cursor) pagination for lists              | Accepted |
+| [0007](0007-request-logs-and-ids.md)       | JSON access logs and X-Request-Id                 | Accepted |
+| [0008](0008-optimistic-concurrency.md)     | Optimistic concurrency: version, ETag, If-Match   | Accepted |
+
+## Adding a decision
+
+1. Copy [`template.md`](template.md) to `NNNN-short-title.md` with the next number.
+2. Fill it in: keep it short (one screen) and write it when the decision is made, in the same change.
+3. Add it to the table above.
+
+ADRs are not edited to change a decision. Write a new one, set the old one's status to
+`Superseded by [NNNN](NNNN-....md)` and update the table.

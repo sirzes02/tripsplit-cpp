@@ -8,6 +8,7 @@
 #include "api/logging/RequestLogging.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
+#include "shared/errors/VersionConflictError.h"
 
 namespace tripsplit::api {
 
@@ -20,6 +21,11 @@ void handleException(const std::exception& exception, const drogon::HttpRequestP
 
     if (const auto* error = dynamic_cast<const shared::NotFoundError*>(&exception)) {
         callback(makeErrorResponse(drogon::k404NotFound, error->code(), error->what()));
+        return;
+    }
+
+    if (const auto* error = dynamic_cast<const shared::VersionConflictError*>(&exception)) {
+        callback(makeErrorResponse(drogon::k412PreconditionFailed, error->code(), error->what()));
         return;
     }
 

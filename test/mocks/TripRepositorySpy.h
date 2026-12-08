@@ -2,12 +2,14 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
 #include "features/trips/domain/repositories/TripRepository.h"
+#include "shared/errors/VersionConflictError.h"
 #include "shared/pagination/Cursor.h"
 #include "shared/pagination/Page.h"
 
@@ -34,8 +36,10 @@ public:
     std::optional<std::string> lastFoundTripId;
     int updateCallCount = 0;
     std::optional<std::string> lastUpdatedTripId;
+    std::optional<std::int64_t> lastUpdateExpectedVersion;
     int removeCallCount = 0;
     std::optional<std::string> lastRemovedTripId;
+    std::optional<std::int64_t> lastRemoveExpectedVersion;
 
     // TripRepository
     drogon::Task<Trip> create(NewTrip newTrip) override {
@@ -53,6 +57,8 @@ public:
             .startDate = newTrip.startDate,
             .endDate = newTrip.endDate,
             .createdAt = stubbedCreatedAt,
+            .updatedAt = stubbedCreatedAt,
+            .version = 1,
         };
     }
 
@@ -85,9 +91,11 @@ public:
         co_return *match;
     }
 
-    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes) override {
+    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes,
+                                             std::optional<std::int64_t> expectedVersion) override {
         ++updateCallCount;
         lastUpdatedTripId = tripId;
+        lastUpdateExpectedVersion = expectedVersion;
 
         if (errorToThrow) {
             throw *errorToThrow;
@@ -99,23 +107,41 @@ public:
             co_return std::nullopt;
         }
 
+        throwIfVersionDiffers(*match, expectedVersion);
+
         match->name = std::move(changes.name);
         match->destination = std::move(changes.destination);
         match->startDate = changes.startDate;
         match->endDate = changes.endDate;
+        ++match->version;
 
         co_return *match;
     }
 
-    drogon::Task<bool> remove(std::string tripId) override {
+    drogon::Task<bool> remove(std::string tripId, std::optional<std::int64_t> expectedVersion) override {
         ++removeCallCount;
         lastRemovedTripId = tripId;
+        lastRemoveExpectedVersion = expectedVersion;
 
         if (errorToThrow) {
             throw *errorToThrow;
         }
 
+        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
+
+        if (match != stubbedTrips.end()) {
+            throwIfVersionDiffers(*match, expectedVersion);
+        }
+
         co_return std::erase_if(stubbedTrips, [&tripId](const Trip& trip) { return trip.id == tripId; }) > 0;
+    }
+
+private:
+    // Same contract as the real repository: a stale expectedVersion is a conflict
+    static void throwIfVersionDiffers(const Trip& trip, std::optional<std::int64_t> expectedVersion) {
+        if (expectedVersion && trip.version != *expectedVersion) {
+            throw shared::VersionConflictError("version conflict");
+        }
     }
 };
 

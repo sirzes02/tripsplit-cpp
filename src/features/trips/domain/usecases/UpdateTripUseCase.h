@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "features/trips/domain/models/NewTrip.h"
@@ -12,7 +14,9 @@ class UpdateTripUseCase {
 public:
     explicit UpdateTripUseCase(std::shared_ptr<TripRepository> repository);
 
-    [[nodiscard]] drogon::Task<Trip> execute(std::string tripId, NewTrip changes) const;
+    // expectedVersion: the version the client last saw (If-Match), or nullopt to overwrite whatever is stored.
+    [[nodiscard]] drogon::Task<Trip> execute(std::string tripId, NewTrip changes,
+                                             std::optional<std::int64_t> expectedVersion) const;
 
 private:
     std::shared_ptr<TripRepository> repository_;

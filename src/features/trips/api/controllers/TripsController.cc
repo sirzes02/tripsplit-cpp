@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "api/concurrency/ETag.h"
 #include "api/pagination/PageJson.h"
 #include "api/pagination/PageQuery.h"
 #include "features/trips/api/dto/TripDto.h"
@@ -28,6 +29,14 @@ const Json::Value& requireJsonBody(const drogon::HttpRequestPtr& request) {
     return *json;
 }
 
+// A single trip with its ETag, so the client can send it back in If-Match.
+drogon::HttpResponsePtr makeTripResponse(const Trip& trip) {
+    auto response = drogon::HttpResponse::newHttpJsonResponse(TripDto::toJson(trip));
+    api::ETag::set(response, trip.version);
+
+    return response;
+}
+
 } // namespace
 
 TripsController::TripsController(std::shared_ptr<CreateTripUseCase> createTrip,
@@ -46,7 +55,7 @@ drogon::Task<drogon::HttpResponsePtr> TripsController::list(drogon::HttpRequestP
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::create(drogon::HttpRequestPtr request) {
     const Trip trip = co_await createTrip_->execute(TripDto::fromJson(requireJsonBody(request)));
-    auto response = drogon::HttpResponse::newHttpJsonResponse(TripDto::toJson(trip));
+    auto response = makeTripResponse(trip);
 
     response->setStatusCode(drogon::k201Created);
     co_return response;
@@ -54,17 +63,19 @@ drogon::Task<drogon::HttpResponsePtr> TripsController::create(drogon::HttpReques
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::get(drogon::HttpRequestPtr _, std::string tripId) {
     const Trip trip = co_await getTrip_->execute(std::move(tripId));
-    co_return drogon::HttpResponse::newHttpJsonResponse(TripDto::toJson(trip));
+    co_return makeTripResponse(trip);
 }
 
 drogon::Task<drogon::HttpResponsePtr> TripsController::update(drogon::HttpRequestPtr request, std::string tripId) {
-    const Trip trip = co_await updateTrip_->execute(std::move(tripId), TripDto::fromJson(requireJsonBody(request)));
+    const auto expectedVersion = api::ETag::expectedVersion(request);
+    const Trip trip =
+        co_await updateTrip_->execute(std::move(tripId), TripDto::fromJson(requireJsonBody(request)), expectedVersion);
 
-    co_return drogon::HttpResponse::newHttpJsonResponse(TripDto::toJson(trip));
+    co_return makeTripResponse(trip);
 }
 
-drogon::Task<drogon::HttpResponsePtr> TripsController::remove(drogon::HttpRequestPtr _, std::string tripId) {
-    co_await deleteTrip_->execute(std::move(tripId));
+drogon::Task<drogon::HttpResponsePtr> TripsController::remove(drogon::HttpRequestPtr request, std::string tripId) {
+    co_await deleteTrip_->execute(std::move(tripId), api::ETag::expectedVersion(request));
 
     auto response = drogon::HttpResponse::newHttpResponse();
     response->setStatusCode(drogon::k204NoContent);

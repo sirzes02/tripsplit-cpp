@@ -1,11 +1,11 @@
 # Build output: every CMake preset builds in build/<preset>/ (see CMakePresets.json)
-build/
+/build/
 # Folders from before the presets
-build-*/
+/build-*/
 CMakeUserPresets.json
 
 # Local data: SQLite databases created by the server and the tests
-data/
+/data/
 *.db
 *.db-journal
 *.db-wal

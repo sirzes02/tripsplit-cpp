@@ -1,8 +1,10 @@
 #include "features/trips/data/mappers/TripMapper.h"
 
 #include <chrono>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 #include "Trips.h"
 #include "features/trips/domain/models/Trip.h"
@@ -40,7 +42,9 @@ Trip TripMapper::toDomain(const drogon_model::sqlite3::Trips& model) {
                 .destination = model.getValueOfDestination(),
                 .startDate = requireDate(model.getValueOfStartDate()),
                 .endDate = requireDate(model.getValueOfEndDate()),
-                .createdAt = requireTimestamp(model.getValueOfCreatedAt())};
+                .createdAt = requireTimestamp(model.getValueOfCreatedAt()),
+                .updatedAt = requireTimestamp(model.getValueOfUpdatedAt()),
+                .version = static_cast<std::int64_t>(model.getValueOfVersion())};
 }
 
 drogon_model::sqlite3::Trips TripMapper::toModel(const Trip& trip) {
@@ -51,6 +55,10 @@ drogon_model::sqlite3::Trips TripMapper::toModel(const Trip& trip) {
     model.setStartDate(shared::formatDate(trip.startDate));
     model.setEndDate(shared::formatDate(trip.endDate));
     model.setCreatedAt(shared::formatTimestamp(trip.createdAt));
+    model.setUpdatedAt(shared::formatTimestamp(trip.updatedAt));
+    // The generated column type depends on drogon_ctl's mapping of INTEGER; convert to whatever it is
+    using StoredVersion = std::remove_cvref_t<decltype(model.getValueOfVersion())>;
+    model.setVersion(static_cast<StoredVersion>(trip.version));
 
     return model;
 }

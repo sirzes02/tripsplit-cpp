@@ -29,6 +29,8 @@ inline Trip makeTrip(std::string id) {
         .startDate = date(2027, 1, 10),
         .endDate = date(2027, 1, 15),
         .createdAt = {},
+        .updatedAt = {},
+        .version = 1,
     };
 }
 

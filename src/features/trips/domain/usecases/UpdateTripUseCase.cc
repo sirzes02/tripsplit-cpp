@@ -1,6 +1,8 @@
 #include "features/trips/domain/usecases/UpdateTripUseCase.h"
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -14,10 +16,11 @@ namespace tripsplit::trips {
 
 UpdateTripUseCase::UpdateTripUseCase(std::shared_ptr<TripRepository> repository) : repository_(std::move(repository)) {}
 
-drogon::Task<Trip> UpdateTripUseCase::execute(std::string tripId, NewTrip changes) const {
+drogon::Task<Trip> UpdateTripUseCase::execute(std::string tripId, NewTrip changes,
+                                              std::optional<std::int64_t> expectedVersion) const {
     NewTrip validChanges = TripValidator::validate(std::move(changes));
 
-    auto trip = co_await repository_->update(std::move(tripId), std::move(validChanges));
+    auto trip = co_await repository_->update(std::move(tripId), std::move(validChanges), expectedVersion);
 
     if (!trip) {
         throw shared::NotFoundError("trip not found");

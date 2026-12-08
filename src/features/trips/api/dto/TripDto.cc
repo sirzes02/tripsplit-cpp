@@ -53,6 +53,8 @@ Json::Value TripDto::toJson(const Trip& trip) {
     json["startDate"] = shared::formatDate(trip.startDate);
     json["endDate"] = shared::formatDate(trip.endDate);
     json["createdAt"] = shared::formatTimestamp(trip.createdAt);
+    json["updatedAt"] = shared::formatTimestamp(trip.updatedAt);
+    json["version"] = static_cast<Json::Int64>(trip.version);
 
     return json;
 }

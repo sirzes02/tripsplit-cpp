@@ -70,6 +70,16 @@ DROGON_TEST(MigratorRollsBackFailedMigration) {
     CHECK(workspace.migrator().migrate() == expected);
 }
 
+DROGON_TEST(MigratorRejectsForeignKeyViolations) {
+    const TempWorkspace workspace;
+    // Foreign keys are off while migrations run, so the orphan row is inserted; the check afterwards must catch it
+    workspace.addFile("0001_create_tables.sql", "CREATE TABLE parents (id TEXT PRIMARY KEY);"
+                                                "CREATE TABLE children (parent_id TEXT REFERENCES parents (id));"
+                                                "INSERT INTO children (parent_id) VALUES ('missing');");
+
+    CHECK_THROWS(workspace.migrator().migrate());
+}
+
 DROGON_TEST(MigratorIgnoresFilesThatAreNotSql) {
     const TempWorkspace workspace;
     workspace.addFile("README.md", "not a migration");

@@ -93,13 +93,18 @@ DROGON_TEST(TripDtoToJsonWritesAllFields) {
     trip.createdAt = std::chrono::sys_days{date(2026, 12, 8)} + std::chrono::hours{7} + std::chrono::minutes{1} +
                      std::chrono::seconds{55};
 
+    trip.updatedAt = trip.createdAt + std::chrono::hours{1};
+    trip.version = 3;
+
     const auto json = TripDto::toJson(trip);
 
-    CHECK(json.getMemberNames().size() == 6);
+    CHECK(json.getMemberNames().size() == 8);
     CHECK(json["id"].asString() == "trip-1");
     CHECK(json["name"].asString() == "Cartagena");
     CHECK(json["destination"].asString() == "Colombia");
     CHECK(json["startDate"].asString() == "2027-01-10");
     CHECK(json["endDate"].asString() == "2027-01-15");
     CHECK(json["createdAt"].asString() == "2026-12-08T07:01:55Z");
+    CHECK(json["updatedAt"].asString() == "2026-12-08T08:01:55Z");
+    CHECK(json["version"].asInt64() == 3);
 }

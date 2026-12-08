@@ -13,11 +13,14 @@
 #include <drogon/drogon_test.h>
 #include <json/value.h>
 
+#include "shared/db/SqlitePragmas.h"
+
 namespace {
 
 using tripsplit::app::AppConfig;
 using tripsplit::app::EnvironmentLookup;
 using tripsplit::app::systemEnvironment;
+using tripsplit::shared::sqliteConnectionPragmas;
 
 // A temporary config file, deleted when the test ends.
 struct TempConfigFile {
@@ -65,8 +68,22 @@ EnvironmentLookup makeEnvironment(std::map<std::string, std::string> variables) 
 DROGON_TEST(AppConfigKeepsFileValuesWithoutVariables) {
     const auto config = AppConfig::fromJson(makeFileConfig(), makeEnvironment({}));
 
-    CHECK(config.drogonConfig() == makeFileConfig());
+    auto expected = makeFileConfig();
+    expected["db_clients"][kFirst]["initialization_queries"] =
+        config.drogonConfig()["db_clients"][kFirst]["initialization_queries"];
+    CHECK(config.drogonConfig() == expected);
     CHECK(config.databasePath() == "data/tripsplit.db");
+}
+
+DROGON_TEST(AppConfigAddsSqlitePragmasToTheDatabaseClient) {
+    const auto config = AppConfig::fromJson(makeFileConfig(), makeEnvironment({}));
+    const auto& queries = config.drogonConfig()["db_clients"][kFirst]["initialization_queries"];
+
+    REQUIRE(queries.isArray());
+    REQUIRE(queries.size() == sqliteConnectionPragmas().size());
+    for (Json::ArrayIndex index = 0; index < queries.size(); ++index) {
+        CHECK(queries[index].asString() == sqliteConnectionPragmas()[index]);
+    }
 }
 
 DROGON_TEST(AppConfigOverridesValuesFromVariables) {

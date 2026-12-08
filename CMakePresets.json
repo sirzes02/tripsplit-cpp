@@ -1,53 +1,96 @@
 {
-  "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
-  "configurePresets": [
-    {
-      "name": "base",
-      "hidden": true,
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}"
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
     },
-    {
-      "name": "dev",
-      "displayName": "Development (Debug)",
-      "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
-    },
-    {
-      "name": "sanitize",
-      "displayName": "Debug with AddressSanitizer and UndefinedBehaviorSanitizer",
-      "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "TRIPSPLIT_SANITIZE": "ON" }
-    },
-    {
-      "name": "coverage",
-      "displayName": "Debug with llvm-cov instrumentation (used by scripts/coverage.sh)",
-      "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "TRIPSPLIT_COVERAGE": "ON" }
-    },
-    {
-      "name": "release",
-      "displayName": "Optimized build, warnings as errors",
-      "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "TRIPSPLIT_WARNINGS_AS_ERRORS": "ON" }
-    }
-  ],
-  "buildPresets": [
-    { "name": "dev", "configurePreset": "dev" },
-    { "name": "sanitize", "configurePreset": "sanitize" },
-    { "name": "coverage", "configurePreset": "coverage" },
-    { "name": "release", "configurePreset": "release" }
-  ],
-  "testPresets": [
-    {
-      "name": "base",
-      "hidden": true,
-      "output": { "outputOnFailure": true },
-      "execution": { "noTestsAction": "error" }
-    },
-    { "name": "dev", "inherits": "base", "configurePreset": "dev" },
-    { "name": "sanitize", "inherits": "base", "configurePreset": "sanitize" },
-    { "name": "release", "inherits": "base", "configurePreset": "release" }
-  ]
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}"
+        },
+        {
+            "name": "dev",
+            "displayName": "Development (Debug)",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "sanitize",
+            "displayName": "Debug with AddressSanitizer and UndefinedBehaviorSanitizer",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "TRIPSPLIT_SANITIZE": "ON"
+            }
+        },
+        {
+            "name": "coverage",
+            "displayName": "Debug with llvm-cov instrumentation (used by scripts/coverage.sh)",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "TRIPSPLIT_COVERAGE": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Optimized build, warnings as errors",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "TRIPSPLIT_WARNINGS_AS_ERRORS": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "dev",
+            "configurePreset": "dev"
+        },
+        {
+            "name": "sanitize",
+            "configurePreset": "sanitize"
+        },
+        {
+            "name": "coverage",
+            "configurePreset": "coverage"
+        },
+        {
+            "name": "release",
+            "configurePreset": "release"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        },
+        {
+            "name": "dev",
+            "inherits": "base",
+            "configurePreset": "dev"
+        },
+        {
+            "name": "sanitize",
+            "inherits": "base",
+            "configurePreset": "sanitize"
+        },
+        {
+            "name": "release",
+            "inherits": "base",
+            "configurePreset": "release"
+        }
+    ]
 }

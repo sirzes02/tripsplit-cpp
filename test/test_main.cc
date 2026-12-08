@@ -10,6 +10,7 @@
 #include <drogon/orm/DbConfig.h>
 
 #include "shared/db/SqliteMigrator.h"
+#include "shared/db/SqlitePragmas.h"
 #include "support/TestDatabase.h"
 
 int main(int argc, char** argv) {
@@ -26,7 +27,7 @@ int main(int argc, char** argv) {
         .filename = databasePath.string(),
         .name = tripsplit::testsupport::kTestDbClientName,
         .timeout = -1.0,
-        .initializationQueries = {},
+        .initializationQueries = tripsplit::shared::sqliteConnectionPragmas(),
     });
 
     std::promise<void> p1;
@@ -47,6 +48,9 @@ int main(int argc, char** argv) {
     app().getLoop()->queueInLoop([]() { app().quit(); });
     thr.join();
 
-    std::filesystem::remove(databasePath);
+    // WAL mode adds two files next to the database
+    for (const auto* suffix : {"", "-wal", "-shm"}) {
+        std::filesystem::remove(databasePath.string() + suffix);
+    }
     return status;
 }

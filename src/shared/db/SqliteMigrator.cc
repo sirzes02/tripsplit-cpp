@@ -95,6 +95,18 @@ void recordVersion(sqlite3* database, const std::string& version) {
     }
 }
 
+int countRow(void* context, int /*columnCount*/, char** /*values*/, char** /*columnNames*/) {
+    ++*static_cast<int*>(context);
+    return 0;
+}
+
+bool hasForeignKeyViolations(sqlite3* database) {
+    int violations = 0;
+    execute(database, "PRAGMA foreign_key_check", countRow, &violations);
+
+    return violations > 0;
+}
+
 std::vector<std::filesystem::path> migrationFiles(const std::filesystem::path& directory) {
     std::vector<std::filesystem::path> files;
 
@@ -141,6 +153,8 @@ SqliteMigrator::SqliteMigrator(std::filesystem::path databasePath, std::filesyst
 
 std::vector<std::string> SqliteMigrator::migrate() const {
     const DatabaseHandle database = openDatabase(databasePath_);
+    // Stored in the file: every later connection (the server's) uses WAL, so reads do not block the writer
+    execute(database.get(), "PRAGMA journal_mode = WAL");
     execute(database.get(), kCreateMigrationsTable);
 
     const auto applied = appliedVersions(database.get());
@@ -156,6 +170,11 @@ std::vector<std::string> SqliteMigrator::migrate() const {
         applyMigration(database.get(), version, readFile(file));
         LOG_INFO << "Applied migration " << version;
         newlyApplied.push_back(std::move(version));
+    }
+
+    // Migrations run with foreign keys off (SQLite's default), which table rebuilds need; check the result instead
+    if (hasForeignKeyViolations(database.get())) {
+        throw std::runtime_error("migrations left rows that break foreign keys (see PRAGMA foreign_key_check)");
     }
 
     return newlyApplied;

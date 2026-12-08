@@ -53,6 +53,8 @@ class Trips
         static const std::string _start_date;
         static const std::string _end_date;
         static const std::string _created_at;
+        static const std::string _updated_at;
+        static const std::string _version;
 
     };
 
@@ -163,9 +165,26 @@ class Trips
     void setCreatedAt(const std::string &pCreatedAt) noexcept;
     void setCreatedAt(std::string &&pCreatedAt) noexcept;
 
+    /**  For column updated_at  */
+    ///Get the value of the column updated_at, returns the default value if the column is null
+    const std::string &getValueOfUpdatedAt() const noexcept;
+    ///Return a shared_ptr object pointing to the column const value, or an empty shared_ptr object if the column is null
+    const std::shared_ptr<std::string> &getUpdatedAt() const noexcept;
+    ///Set the value of the column updated_at
+    void setUpdatedAt(const std::string &pUpdatedAt) noexcept;
+    void setUpdatedAt(std::string &&pUpdatedAt) noexcept;
+
+    /**  For column version  */
+    ///Get the value of the column version, returns the default value if the column is null
+    const int64_t &getValueOfVersion() const noexcept;
+    ///Return a shared_ptr object pointing to the column const value, or an empty shared_ptr object if the column is null
+    const std::shared_ptr<int64_t> &getVersion() const noexcept;
+    ///Set the value of the column version
+    void setVersion(const int64_t &pVersion) noexcept;
 
 
-    static size_t getColumnNumber() noexcept {  return 6;  }
+
+    static size_t getColumnNumber() noexcept {  return 8;  }
     static const std::string &getColumnName(size_t index) noexcept(false);
 
     Json::Value toJson() const;
@@ -194,6 +213,8 @@ class Trips
     std::shared_ptr<std::string> startDate_;
     std::shared_ptr<std::string> endDate_;
     std::shared_ptr<std::string> createdAt_;
+    std::shared_ptr<std::string> updatedAt_;
+    std::shared_ptr<int64_t> version_;
 
     struct MetaData
     {
@@ -206,7 +227,7 @@ class Trips
         const bool notNull_;
     };
     static const std::vector<MetaData> metaData_;
-    bool dirtyFlag_[6]={ false };
+    bool dirtyFlag_[8]={ false };
   public:
     static const std::string &sqlForFindingByPrimaryKey()
     {
@@ -267,6 +288,28 @@ class Trips
             ++parametersCount;
         }
 
+        if(dirtyFlag_[6])
+        {
+            sql += "updated_at,";
+            ++parametersCount;
+        }
+
+        if(!dirtyFlag_[6])
+        {
+            needSelection=true;
+        }
+
+        if(dirtyFlag_[7])
+        {
+            sql += "version,";
+            ++parametersCount;
+        }
+
+        if(!dirtyFlag_[7])
+        {
+            needSelection=true;
+        }
+
         if(parametersCount > 0)
         {
             sql[sql.length()-1]=')';
@@ -317,6 +360,22 @@ class Trips
         }
 
         if(dirtyFlag_[5])
+        {
+
+            sql.append("?,");
+
+
+        }
+
+        if(dirtyFlag_[6])
+        {
+
+            sql.append("?,");
+
+
+        }
+
+        if(dirtyFlag_[7])
         {
 
             sql.append("?,");
