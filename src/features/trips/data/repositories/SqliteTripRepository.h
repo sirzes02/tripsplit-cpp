@@ -18,6 +18,8 @@ public:
     drogon::Task<Trip> create(NewTrip newTrip) override;
     drogon::Task<std::vector<Trip>> findAll() override;
     drogon::Task<std::optional<Trip>> findById(std::string tripid) override;
+    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes) override;
+    drogon::Task<bool> remove(std::string tripId) override;
 
 private:
     [[nodiscard]] drogon::orm::DbClientPtr dbClient() const;

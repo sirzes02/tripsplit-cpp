@@ -14,6 +14,7 @@
 
 #include "Trips.h"
 #include "features/trips/data/mappers/TripMapper.h"
+#include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
 
 namespace tripsplit::trips {
@@ -57,6 +58,33 @@ drogon::Task<std::optional<Trip>> SqliteTripRepository::findById(std::string tri
         // findByPrimaryKey throws when no row matches: for a lookup that is a normal outcome, not an error
         co_return std::nullopt;
     }
+}
+
+drogon::Task<std::optional<Trip>> SqliteTripRepository::update(std::string tripId, NewTrip changes) {
+    auto existing = co_await findById(std::move(tripId));
+
+    if (!existing) {
+        co_return std::nullopt;
+    }
+
+    // Keep id and createdAt; replace the editable fields
+    Trip trip = std::move(*existing);
+    trip.name = std::move(changes.name);
+    trip.destination = std::move(changes.destination);
+    trip.startDate = changes.startDate;
+    trip.endDate = changes.endDate;
+
+    drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
+
+    co_await mapper.update(TripMapper::toModel(trip));
+    co_return trip;
+}
+
+drogon::Task<bool> SqliteTripRepository::remove(std::string tripId) {
+    drogon::orm::CoroMapper<drogon_model::sqlite3::Trips> mapper(dbClient());
+
+    const auto deletedRows = co_await mapper.deleteByPrimaryKey(tripId);
+    co_return deletedRows > 0;
 }
 
 // Resolved on each call: Drogon creates its DB clients inside app().run(), after the repository is built.

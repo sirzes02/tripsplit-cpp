@@ -10,7 +10,8 @@ int main() {
 
     const tripsplit::app::AppDependencies dependencies;
     drogon::app().registerController(std::make_shared<tripsplit::trips::TripsController>(
-        dependencies.createTripUseCase(), dependencies.listTripsUseCase(), dependencies.getTripUseCase()));
+        dependencies.createTripUseCase(), dependencies.listTripsUseCase(), dependencies.getTripUseCase(),
+        dependencies.updateTripUseCase(), dependencies.deleteTripUseCase()));
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
 
     drogon::app().run();

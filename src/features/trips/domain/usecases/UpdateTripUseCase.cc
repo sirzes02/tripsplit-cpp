@@ -1,0 +1,29 @@
+#include "features/trips/domain/usecases/UpdateTripUseCase.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "features/trips/domain/models/NewTrip.h"
+#include "features/trips/domain/models/Trip.h"
+#include "features/trips/domain/models/TripValidator.h"
+#include "features/trips/domain/repositories/TripRepository.h"
+#include "shared/errors/NotFoundError.h"
+
+namespace tripsplit::trips {
+
+UpdateTripUseCase::UpdateTripUseCase(std::shared_ptr<TripRepository> repository) : repository_(std::move(repository)) {}
+
+drogon::Task<Trip> UpdateTripUseCase::execute(std::string tripId, NewTrip changes) const {
+    TripValidator::validate(changes);
+
+    auto trip = co_await repository_->update(std::move(tripId), std::move(changes));
+
+    if (!trip) {
+        throw shared::NotFoundError("trip not found");
+    }
+
+    co_return std::move(*trip);
+}
+
+} // namespace tripsplit::trips

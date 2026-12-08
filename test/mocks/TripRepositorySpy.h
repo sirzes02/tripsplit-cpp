@@ -26,6 +26,10 @@ public:
     int findAllCallCount = 0;
     int findByIdCallCount = 0;
     std::optional<std::string> lastFoundTripId;
+    int updateCallCount = 0;
+    std::optional<std::string> lastUpdatedTripId;
+    int removeCallCount = 0;
+    std::optional<std::string> lastRemovedTripId;
 
     // TripRepository
     drogon::Task<Trip> create(NewTrip newTrip) override {
@@ -71,6 +75,39 @@ public:
         }
 
         co_return *match;
+    }
+
+    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes) override {
+        ++updateCallCount;
+        lastUpdatedTripId = tripId;
+
+        if (errorToThrow) {
+            throw *errorToThrow;
+        }
+
+        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
+
+        if (match == stubbedTrips.end()) {
+            co_return std::nullopt;
+        }
+
+        match->name = std::move(changes.name);
+        match->destination = std::move(changes.destination);
+        match->startDate = changes.startDate;
+        match->endDate = changes.endDate;
+
+        co_return *match;
+    }
+
+    drogon::Task<bool> remove(std::string tripId) override {
+        ++removeCallCount;
+        lastRemovedTripId = tripId;
+
+        if (errorToThrow) {
+            throw *errorToThrow;
+        }
+
+        co_return std::erase_if(stubbedTrips, [&tripId](const Trip& trip) { return trip.id == tripId; }) > 0;
     }
 };
 
