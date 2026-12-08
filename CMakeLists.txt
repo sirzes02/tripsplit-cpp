@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tripsplit CXX)
+project(tripsplit VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -8,7 +8,20 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Drogon CONFIG REQUIRED)
 
-aux_source_directory(controllers CTL_SRC)
+option(TRIPSPLIT_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (-Werror)" OFF)
+option(TRIPSPLIT_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+set(TRIPSPLIT_WARNING_FLAGS -Wall -Wextra -Wpedantic)
+if(TRIPSPLIT_WARNINGS_AS_ERRORS)
+    list(APPEND TRIPSPLIT_WARNING_FLAGS -Werror)
+endif()
+
+# Must come before any target is defined: the sanitizers have to be in every object file and in the link.
+if(TRIPSPLIT_SANITIZE)
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 aux_source_directory(filters FILTER_SRC)
 aux_source_directory(plugins PLUGIN_SRC)
 aux_source_directory(models MODEL_SRC)
@@ -19,16 +32,29 @@ set_source_files_properties(${MODEL_SRC} PROPERTIES COMPILE_OPTIONS "-Wno-unused
 
 # App code shared by the server and the tests.
 # OBJECT (not STATIC) so the linker keeps controllers that register themselves with Drogon.
-add_library(tripsplit_core OBJECT ${CTL_SRC} ${FILTER_SRC} ${PLUGIN_SRC} ${MODEL_SRC} ${APP_SRC})
+add_library(tripsplit_core OBJECT ${FILTER_SRC} ${PLUGIN_SRC} ${MODEL_SRC} ${APP_SRC})
 target_include_directories(tripsplit_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src
-                                                 ${CMAKE_CURRENT_SOURCE_DIR}/models)
+                                                 ${CMAKE_CURRENT_SOURCE_DIR}/models ${CMAKE_CURRENT_BINARY_DIR}/generated)
+
+# Build info for GET /health. The commit is read when CMake configures, so it can be stale in a local build
+# until the next configure; CI always configures from scratch.
+execute_process(
+    COMMAND git rev-parse --short HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE TRIPSPLIT_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+if(NOT TRIPSPLIT_COMMIT)
+    set(TRIPSPLIT_COMMIT "unknown")
+endif()
+configure_file(src/app/BuildInfo.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/app/BuildInfo.h @ONLY)
 # SQLite3_lib comes from Drogon's FindSQLite3 module (found by find_package(Drogon)); SqliteMigrator uses its C API.
 target_link_libraries(tripsplit_core PUBLIC Drogon::Drogon SQLite3_lib)
-target_compile_options(tripsplit_core PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(tripsplit_core PRIVATE ${TRIPSPLIT_WARNING_FLAGS})
 
 add_executable(${PROJECT_NAME} main.cc)
 target_link_libraries(${PROJECT_NAME} PRIVATE tripsplit_core)
-target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(${PROJECT_NAME} PRIVATE ${TRIPSPLIT_WARNING_FLAGS})
 
 drogon_create_views(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/views ${CMAKE_CURRENT_BINARY_DIR})
 

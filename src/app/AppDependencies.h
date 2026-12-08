@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "features/health/domain/checks/DatabaseCheck.h"
+#include "features/health/domain/usecases/CheckReadinessUseCase.h"
 #include "features/trips/domain/repositories/TripRepository.h"
 #include "features/trips/domain/usecases/CreateTripUseCase.h"
 #include "features/trips/domain/usecases/DeleteTripUseCase.h"
@@ -21,6 +23,9 @@ public:
     [[nodiscard]] std::shared_ptr<trips::GetTripUseCase> getTripUseCase() const { return getTripUseCase_; }
     [[nodiscard]] std::shared_ptr<trips::UpdateTripUseCase> updateTripUseCase() const { return updateTripUseCase_; }
     [[nodiscard]] std::shared_ptr<trips::DeleteTripUseCase> deleteTripUseCase() const { return deleteTripUseCase_; }
+    [[nodiscard]] std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase() const {
+        return checkReadinessUseCase_;
+    }
 
 private:
     std::shared_ptr<trips::TripRepository> tripRepository_;
@@ -29,6 +34,8 @@ private:
     std::shared_ptr<trips::GetTripUseCase> getTripUseCase_;
     std::shared_ptr<trips::UpdateTripUseCase> updateTripUseCase_;
     std::shared_ptr<trips::DeleteTripUseCase> deleteTripUseCase_;
+    std::shared_ptr<health::DatabaseCheck> databaseCheck_;
+    std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase_;
 };
 
 } // namespace tripsplit::app

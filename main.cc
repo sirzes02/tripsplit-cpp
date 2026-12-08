@@ -8,6 +8,7 @@
 #include "api/ExceptionHandler.h"
 #include "app/AppConfig.h"
 #include "app/AppDependencies.h"
+#include "features/health/api/controllers/HealthController.h"
 #include "features/trips/api/controllers/TripsController.h"
 #include "shared/db/SqliteMigrator.h"
 
@@ -30,6 +31,8 @@ int main() {
     }
 
     const tripsplit::app::AppDependencies dependencies;
+    drogon::app().registerController(
+        std::make_shared<tripsplit::health::HealthController>(dependencies.checkReadinessUseCase()));
     drogon::app().registerController(std::make_shared<tripsplit::trips::TripsController>(
         dependencies.createTripUseCase(), dependencies.listTripsUseCase(), dependencies.getTripUseCase(),
         dependencies.updateTripUseCase(), dependencies.deleteTripUseCase()));

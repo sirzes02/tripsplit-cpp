@@ -7,17 +7,34 @@ on:
 
 jobs:
   test:
+    name: ${{ matrix.name }}
     runs-on: macos-latest
+
+    strategy:
+      fail-fast: false # a sanitizer failure should not cancel the normal build, and vice versa
+      matrix:
+        include:
+          - name: Build and test
+            sanitize: 'OFF' # quoted: unquoted ON/OFF can be read as YAML booleans
+          - name: Sanitizers (ASan + UBSan)
+            sanitize: 'ON'
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install dependencies
-        run: brew install drogon ninja hurl
+        run: brew install drogon ninja hurl clang-format
+
+      - name: Check formatting
+        if: matrix.sanitize == 'OFF'
+        run: ./format.sh --check
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
+          -DTRIPSPLIT_SANITIZE=${{ matrix.sanitize }}
 
       - name: Build
         run: cmake --build build
@@ -29,7 +46,7 @@ jobs:
         run: |
           ./build/tripsplit > server.log 2>&1 &
           for attempt in $(seq 1 30); do
-            curl --silent --fail http://localhost:5555/health && exit 0
+            curl --silent --fail http://localhost:5555/health/ready && exit 0
             sleep 1
           done
           echo "Server did not start" && cat server.log && exit 1

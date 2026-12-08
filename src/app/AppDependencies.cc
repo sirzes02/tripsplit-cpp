@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "features/health/data/checks/SqliteDatabaseCheck.h"
+#include "features/health/domain/usecases/CheckReadinessUseCase.h"
 #include "features/trips/data/repositories/SqliteTripRepository.h"
 #include "features/trips/domain/usecases/CreateTripUseCase.h"
 #include "features/trips/domain/usecases/DeleteTripUseCase.h"
@@ -16,6 +18,8 @@ AppDependencies::AppDependencies()
       createTripUseCase_(std::make_shared<trips::CreateTripUseCase>(tripRepository_)),
       getTripUseCase_(std::make_shared<trips::GetTripUseCase>(tripRepository_)),
       updateTripUseCase_(std::make_shared<trips::UpdateTripUseCase>(tripRepository_)),
-      deleteTripUseCase_(std::make_shared<trips::DeleteTripUseCase>(tripRepository_)) {}
+      deleteTripUseCase_(std::make_shared<trips::DeleteTripUseCase>(tripRepository_)),
+      databaseCheck_(std::make_shared<health::SqliteDatabaseCheck>()),
+      checkReadinessUseCase_(std::make_shared<health::CheckReadinessUseCase>(databaseCheck_)) {}
 
 } // namespace tripsplit::app

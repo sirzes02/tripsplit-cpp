@@ -54,7 +54,8 @@
 
 ### Controllers
 
-- Named `<Feature>Controller`, routes under `/api/v1/<feature>`.
+- Named `<Feature>Controller`, routes under `/api/v1/<feature>`. The only exception is `HealthController` (`/health`, `/health/ready`).
+- A new external dependency the server needs (another database, a third-party API) gets its own check in the `health` feature and is reported by `/health/ready`.
 - Error body: `{ "error": { "code": "...", "message": "..." } }`. Build it with `makeErrorResponse` (`src/api/ErrorResponses.h`); errors Drogon generates itself are converted there too.
 - Every route is documented and tested in `hurl/<feature>/` (happy path in `crud.hurl`, errors in `errors.hurl`). Add or update those requests in the same change as the route.
 
@@ -62,7 +63,8 @@
 
 - Configure: `cmake -S . -B build -G Ninja` · Build: `cmake --build build` · Tests: `./build/test/tripsplit_test`
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
-- Format: `./format.sh`.
+- Format: `./format.sh` · Check only (CI): `./format.sh --check`.
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with `-DTRIPSPLIT_SANITIZE=ON` (ASan + UBSan) runs the unit and API tests.
 
 ## Token usage
 

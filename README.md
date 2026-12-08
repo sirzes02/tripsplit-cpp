@@ -35,6 +35,9 @@ You can also format the whole project at any time:
 ./format.sh
 ```
 
+CI runs `./format.sh --check`, which fails if any file is not formatted. Run it locally before pushing if you skipped
+the hook.
+
 For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ IntelliSense engine disabled.
 
 ## Requirements
@@ -59,7 +62,34 @@ The server listens on port 5555. Check it with:
 curl http://localhost:5555/health
 ```
 
-The build uses `-Wall -Wextra -Wpedantic`; code must compile without warnings.
+### Health checks
+
+- `GET /health` (liveness): the process is up. It never touches the database, and it reports the running `version`
+  and `commit`.
+- `GET /health/ready` (readiness): `200 {"status":"ready"}` when the database answers, `503 {"status":"not_ready"}`
+  otherwise, with the result of each check under `checks`. Use it to decide whether to send traffic to the server.
+
+The version comes from `project(tripsplit VERSION x.y.z)` in `CMakeLists.txt`; bump it there when releasing. The commit
+is read when CMake configures, so in a local build it may lag behind until you run `cmake -S . -B build` again.
+
+The build uses `-Wall -Wextra -Wpedantic`; code must compile without warnings. Two CMake options make the build
+stricter:
+
+| Option                         | Effect                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `TRIPSPLIT_WARNINGS_AS_ERRORS` | Adds `-Werror`: any warning fails the build. Always on in CI.          |
+| `TRIPSPLIT_SANITIZE`           | Builds with AddressSanitizer and UndefinedBehaviorSanitizer. The program stops at the first memory error (use after free, out-of-bounds access...) or undefined behavior and prints where it happened. |
+
+Use a separate build folder for the sanitizer build, since it is slower:
+
+```sh
+cmake -S . -B build-sanitize -G Ninja -DTRIPSPLIT_SANITIZE=ON
+cmake --build build-sanitize
+./build-sanitize/test/tripsplit_test
+```
+
+CI runs two jobs in parallel: the normal build (formatting check, unit tests, API tests) and the same tests with the
+sanitizers on.
 
 ## Configuration
 
@@ -127,7 +157,7 @@ its file does not, CI fails.
 ```text
 hurl/
 ├── local.env            # variables for a local server (host)
-├── health.hurl          # GET /health
+├── health.hurl          # GET /health and /health/ready
 └── trips/
     ├── crud.hurl        # create, list, get, update and delete a trip
     └── errors.hurl      # 400 and 404 responses
@@ -161,7 +191,8 @@ hurl/
 
 | Method   | Path                     | Success | Description           |
 | -------- | ------------------------ | ------- | --------------------- |
-| `GET`    | `/health`                | 200     | Service health check  |
+| `GET`    | `/health`                | 200     | Liveness, version and commit |
+| `GET`    | `/health/ready`          | 200/503 | Readiness (database)  |
 | `GET`    | `/api/v1/trips`          | 200     | List trips            |
 | `POST`   | `/api/v1/trips`          | 201     | Create a trip         |
 | `GET`    | `/api/v1/trips/{tripId}` | 200     | Get a trip            |
