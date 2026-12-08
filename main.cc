@@ -11,6 +11,7 @@
 #include "app/AppDependencies.h"
 #include "features/health/api/controllers/HealthController.h"
 #include "features/trips/api/controllers/TripsController.h"
+#include "features/users/api/controllers/UsersController.h"
 #include "shared/db/SqliteMigrator.h"
 
 namespace {
@@ -34,9 +35,15 @@ int main() {
     const tripsplit::app::AppDependencies dependencies;
     drogon::app().registerController(
         std::make_shared<tripsplit::health::HealthController>(dependencies.checkReadinessUseCase()));
+
     drogon::app().registerController(std::make_shared<tripsplit::trips::TripsController>(
         dependencies.createTripUseCase(), dependencies.listTripsUseCase(), dependencies.getTripUseCase(),
         dependencies.updateTripUseCase(), dependencies.deleteTripUseCase(), dependencies.idempotentRequests()));
+
+    drogon::app().registerController(std::make_shared<tripsplit::users::UsersController>(
+        dependencies.createUserUseCase(), dependencies.listUsersUseCase(), dependencies.getUserUseCase(),
+        dependencies.updateUserUseCase(), dependencies.deleteUserUseCase(), dependencies.idempotentRequests()));
+
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
     tripsplit::api::registerErrorResponses();
     tripsplit::api::registerRequestLogging();

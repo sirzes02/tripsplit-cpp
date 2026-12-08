@@ -6,6 +6,7 @@
 
 #include "api/ErrorResponses.h"
 #include "api/logging/RequestLogging.h"
+#include "shared/errors/ConflictError.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
 #include "shared/errors/VersionConflictError.h"
@@ -21,6 +22,11 @@ void handleException(const std::exception& exception, const drogon::HttpRequestP
 
     if (const auto* error = dynamic_cast<const shared::NotFoundError*>(&exception)) {
         callback(makeErrorResponse(drogon::k404NotFound, error->code(), error->what()));
+        return;
+    }
+
+    if (const auto* error = dynamic_cast<const shared::ConflictError*>(&exception)) {
+        callback(makeErrorResponse(drogon::k409Conflict, error->code(), error->what()));
         return;
     }
 
