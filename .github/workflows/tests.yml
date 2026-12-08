@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - name: Build and test
-            sanitize: 'OFF' # quoted: unquoted ON/OFF can be read as YAML booleans
+            preset: dev # CMakePresets.json
           - name: Sanitizers (ASan + UBSan)
-            sanitize: 'ON'
+            preset: sanitize
 
     steps:
       - name: Checkout
@@ -27,24 +27,21 @@ jobs:
         run: brew install drogon ninja hurl clang-format
 
       - name: Check formatting
-        if: matrix.sanitize == 'OFF'
+        if: matrix.preset == 'dev'
         run: ./format.sh --check
 
       - name: Configure
-        run: >
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-          -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
-          -DTRIPSPLIT_SANITIZE=${{ matrix.sanitize }}
+        run: cmake --preset ${{ matrix.preset }} -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
 
       - name: Build
-        run: cmake --build build
+        run: cmake --build --preset ${{ matrix.preset }}
 
       - name: Run tests
-        run: ./build/test/tripsplit_test
+        run: ctest --preset ${{ matrix.preset }}
 
       - name: Start server
         run: |
-          ./build/tripsplit > server.log 2>&1 &
+          ./build/${{ matrix.preset }}/tripsplit > server.log 2>&1 &
           for attempt in $(seq 1 30); do
             curl --silent --fail http://localhost:5555/health/ready && exit 0
             sleep 1
@@ -83,4 +80,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
-          path: build-coverage/coverage
+          path: build/coverage/coverage

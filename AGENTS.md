@@ -67,10 +67,11 @@
 
 ## Build workflow
 
-- Configure: `cmake -S . -B build -G Ninja` · Build: `cmake --build build` · Tests: `./build/test/tripsplit_test`
+- Presets in `CMakePresets.json` (`dev`, `sanitize`, `coverage`, `release`), each in `build/<preset>/`. Configure: `cmake --preset dev` · Build: `cmake --build --preset dev` · Tests: `ctest --preset dev` (or `./build/dev/test/tripsplit_test`)
+- New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
 - Format: `./format.sh` · Check only (CI): `./format.sh --check`.
-- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with `-DTRIPSPLIT_SANITIZE=ON` (ASan + UBSan) runs the unit and API tests.
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests.
 
 ## Token usage
 

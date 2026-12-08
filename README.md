@@ -51,10 +51,22 @@ For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ 
 Build and start the server from the project directory (it reads `config.json`, `data/` and `db/migrations/` from there):
 
 ```sh
-cmake -S . -B build -G Ninja
-cmake --build build
-./build/tripsplit
+cmake --preset dev
+cmake --build --preset dev
+./build/dev/tripsplit
 ```
+
+The build is defined by presets in `CMakePresets.json` (CMake ≥ 3.25). Each one builds in its own `build/<preset>/`
+folder:
+
+| Preset     | Build type | For                                                                  |
+| ---------- | ---------- | -------------------------------------------------------------------- |
+| `dev`      | Debug      | Day-to-day work; clangd reads its `compile_commands.json`            |
+| `sanitize` | Debug      | Finding memory errors and undefined behavior (ASan + UBSan)          |
+| `coverage` | Debug      | Coverage instrumentation; used by `./scripts/coverage.sh`            |
+| `release`  | Release    | Optimized binary to deploy, with warnings as errors                  |
+
+List them with `cmake --list-presets`. Extra options go after the preset: `cmake --preset dev -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`.
 
 The server listens on port 5555. Check it with:
 
@@ -70,7 +82,7 @@ curl http://localhost:5555/health
   otherwise, with the result of each check under `checks`. Use it to decide whether to send traffic to the server.
 
 The version comes from `project(tripsplit VERSION x.y.z)` in `CMakeLists.txt`; bump it there when releasing. The commit
-is read when CMake configures, so in a local build it may lag behind until you run `cmake -S . -B build` again.
+is read when CMake configures, so in a local build it may lag behind until you run `cmake --preset dev` again.
 
 The build uses `-Wall -Wextra -Wpedantic`; code must compile without warnings. Two CMake options make the build
 stricter:
@@ -80,12 +92,12 @@ stricter:
 | `TRIPSPLIT_WARNINGS_AS_ERRORS` | Adds `-Werror`: any warning fails the build. Always on in CI.          |
 | `TRIPSPLIT_SANITIZE`           | Builds with AddressSanitizer and UndefinedBehaviorSanitizer. The program stops at the first memory error (use after free, out-of-bounds access...) or undefined behavior and prints where it happened. |
 
-Use a separate build folder for the sanitizer build, since it is slower:
+The `sanitize` preset turns it on in its own folder, since that build is slower:
 
 ```sh
-cmake -S . -B build-sanitize -G Ninja -DTRIPSPLIT_SANITIZE=ON
-cmake --build build-sanitize
-./build-sanitize/test/tripsplit_test
+cmake --preset sanitize
+cmake --build --preset sanitize
+ctest --preset sanitize
 ```
 
 CI runs two jobs in parallel: the normal build (formatting check, unit tests, API tests) and the same tests with the
@@ -105,7 +117,7 @@ sanitizers on.
 For example:
 
 ```sh
-TRIPSPLIT_PORT=8080 TRIPSPLIT_LOG_LEVEL=INFO ./build/tripsplit
+TRIPSPLIT_PORT=8080 TRIPSPLIT_LOG_LEVEL=INFO ./build/dev/tripsplit
 ```
 
 An empty variable counts as unset. If a value is invalid, the server logs which variable is wrong and exits.
@@ -126,7 +138,7 @@ At `INFO` level or lower, the server writes one JSON line per request:
 `[5f0c…] GET /api/v1/trips failed: ...`. To read only the access lines:
 
 ```sh
-./build/tripsplit | grep '^{' | jq 'select(.status >= 400)'
+./build/dev/tripsplit | grep '^{' | jq 'select(.status >= 400)'
 ```
 
 ## Database migrations
@@ -183,9 +195,13 @@ Async work uses C++20 coroutines (`drogon::Task<>`, `co_await`).
 ## Running tests
 
 ```sh
-cmake --build build
-./build/test/tripsplit_test
+cmake --build --preset dev
+ctest --preset dev
 ```
+
+`ctest` runs each `DROGON_TEST` as its own test and shows the output of the ones that fail. To run them all in one
+process, or only some, call the binary directly: `./build/dev/test/tripsplit_test` or
+`./build/dev/test/tripsplit_test -r TripValidatorRejectsBlankName`.
 
 Tests use the Drogon test framework (`DROGON_TEST`). There are two kinds:
 
@@ -202,11 +218,11 @@ Tests use the Drogon test framework (`DROGON_TEST`). There are two kinds:
 ./scripts/coverage.sh
 ```
 
-Builds in `build-coverage/` with the `TRIPSPLIT_COVERAGE` option and runs both kinds of tests: the unit and
+Builds the `coverage` preset (`build/coverage/`) and runs both kinds of tests: the unit and
 integration tests, and the API tests (Hurl) against an instrumented server on port 5599 with its own database
-(`build-coverage/coverage.db`), so it does not clash with a development server. It merges both results, prints the
+(`build/coverage/coverage.db`), so it does not clash with a development server. It merges both results, prints the
 covered lines, functions and branches per file of `src/`, and writes an HTML report to
-`build-coverage/coverage/index.html`. Requires `hurl`.
+`build/coverage/coverage/index.html`. Requires `hurl`.
 
 In CI, the Coverage job shows the summary on the run page and uploads the HTML report as the `coverage-report` artifact.
 

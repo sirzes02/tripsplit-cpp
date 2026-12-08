@@ -1,20 +1,20 @@
 #!/bin/bash
 # Builds with coverage instrumentation and reports which lines of src/ the tests execute:
-#   1. the unit and integration tests (build-coverage/test/tripsplit_test)
+#   1. the unit and integration tests (build/coverage/test/tripsplit_test)
 #   2. the API tests (hurl/), run against an instrumented server on its own port and database
 #   ./scripts/coverage.sh
-# Prints a summary per file and writes an HTML report to build-coverage/coverage/index.html.
+# Prints a summary per file and writes an HTML report to build/coverage/coverage/index.html.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUILD_DIR=build-coverage
+BUILD_DIR=build/coverage # binaryDir of the coverage preset (CMakePresets.json)
 TEST_BINARY="$BUILD_DIR/test/tripsplit_test"
 SERVER_BINARY="$BUILD_DIR/tripsplit"
 PROFILE_DATA="$BUILD_DIR/coverage.profdata"
 SERVER_PORT=5599 # not 5555, so it does not clash with a development server
 SERVER_DATABASE="$BUILD_DIR/coverage.db"
 # Only the project's own code counts: not tests, generated ORM models or system and Homebrew headers
-IGNORE_REGEX='(/test/|/models/|/build-coverage/|^/opt/|^/usr/|^/Library/|^/Applications/)'
+IGNORE_REGEX='(/test/|/models/|/build/|^/opt/|^/usr/|^/Library/|^/Applications/)'
 
 # On macOS the LLVM tools that match Apple Clang live behind xcrun
 llvm() {
@@ -25,8 +25,8 @@ llvm() {
     fi
 }
 
-cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTRIPSPLIT_COVERAGE=ON
-cmake --build "$BUILD_DIR"
+cmake --preset coverage
+cmake --build --preset coverage
 rm -f "$BUILD_DIR"/*.profraw "$PROFILE_DATA" "$SERVER_DATABASE"
 
 echo "🧪 Unit and integration tests"
