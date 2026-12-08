@@ -1,36 +1,18 @@
 #include "features/users/api/dto/UserDto.h"
 
-#include <string>
-
 #include <json/value.h>
 
+#include "api/json/JsonFields.h"
 #include "features/users/domain/models/NewUser.h"
 #include "features/users/domain/models/User.h"
-#include "shared/errors/ValidationError.h"
 #include "shared/time/DateFormat.h"
 
 namespace tripsplit::users {
 
-namespace {
-
-std::string requireString(const Json::Value& json, const std::string& field) {
-    const Json::Value& value = json[field];
-
-    if (!value.isString()) {
-        throw shared::ValidationError(field + " must be a string");
-    }
-
-    return value.asString();
-}
-
-} // namespace
-
 NewUser UserDto::fromJson(const Json::Value& json) {
-    if (!json.isObject()) {
-        throw shared::ValidationError("Body must be a JSON object");
-    }
+    api::requireObject(json);
 
-    return NewUser{.name = requireString(json, "name"), .email = requireString(json, "email")};
+    return NewUser{.name = api::requireString(json, "name"), .email = api::requireString(json, "email")};
 }
 
 Json::Value UserDto::toJson(const User& user) {

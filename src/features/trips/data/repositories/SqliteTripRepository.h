@@ -16,7 +16,7 @@ namespace tripsplit::trips {
 
 class SqliteTripRepository final : public TripRepository {
 public:
-    // The clock sets createdAt; the DB client is looked up by name on each call.
+    // The clock sets createdAt and updatedAt; the DB client is looked up by name on each call.
     explicit SqliteTripRepository(std::shared_ptr<const shared::Clock> clock, std::string dbClientName = "default");
 
     drogon::Task<Trip> create(NewTrip newTrip) override;
@@ -28,7 +28,6 @@ public:
 
 private:
     [[nodiscard]] drogon::orm::DbClientPtr dbClient() const;
-    drogon::Task<> throwIfVersionConflict(std::string tripId, std::optional<std::int64_t> expectedVersion);
 
     std::shared_ptr<const shared::Clock> clock_;
     std::string dbClientName_;

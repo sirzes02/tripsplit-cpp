@@ -5,7 +5,7 @@
 
 namespace tripsplit::trips {
 
-// The data a client provides to create a trip; the repository assigns id and createdAt.
+// The data a client provides to create or replace a trip; the repository assigns id, timestamps and version.
 struct NewTrip {
     std::string name;
     std::string destination;

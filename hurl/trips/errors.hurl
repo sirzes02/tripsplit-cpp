@@ -17,7 +17,7 @@ Content-Type: application/json
 []
 HTTP 400
 [Asserts]
-jsonpath "$.error.message" == "Body must be a JSON object"
+jsonpath "$.error.message" == "body must be a JSON object"
 
 # --- 400: a field has the wrong type --------------------------------------
 POST {{host}}/api/v1/trips

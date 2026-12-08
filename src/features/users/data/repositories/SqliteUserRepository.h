@@ -6,13 +6,11 @@
 #include <optional>
 #include <string>
 
+#include <drogon/orm/DbClient.h>
+
 #include "features/users/domain/models/NewUser.h"
-#include "features/users/domain/models/User.h"
 #include "features/users/domain/repositories/UserRepository.h"
-#include "shared/pagination/Cursor.h"
-#include "shared/pagination/Page.h"
 #include "shared/time/Clock.h"
-#include <Users.h>
 
 namespace tripsplit::users {
 
@@ -30,7 +28,6 @@ public:
 
 private:
     [[nodiscard]] drogon::orm::DbClientPtr dbClient() const;
-    drogon::Task<> throwIfVersionConflict(std::string userId, std::optional<std::int64_t> expectedVersion);
 
     std::shared_ptr<const shared::Clock> clock_;
     std::string dbClientName_;

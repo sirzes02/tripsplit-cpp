@@ -1,0 +1,37 @@
+#include "api/json/JsonFields.h"
+
+#include <chrono>
+#include <string>
+
+#include "shared/errors/ValidationError.h"
+#include "shared/time/DateFormat.h"
+
+namespace tripsplit::api {
+
+void requireObject(const Json::Value& json) {
+    if (!json.isObject()) {
+        throw shared::ValidationError("body must be a JSON object");
+    }
+}
+
+std::string requireString(const Json::Value& json, const std::string& field) {
+    const Json::Value& value = json[field];
+
+    if (!value.isString()) {
+        throw shared::ValidationError(field + " must be a string");
+    }
+
+    return value.asString();
+}
+
+std::chrono::year_month_day requireDate(const Json::Value& json, const std::string& field) {
+    const auto date = shared::parseDate(requireString(json, field));
+
+    if (!date) {
+        throw shared::ValidationError(field + " must be a date (YYYY-MM-DD)");
+    }
+
+    return *date;
+}
+
+} // namespace tripsplit::api

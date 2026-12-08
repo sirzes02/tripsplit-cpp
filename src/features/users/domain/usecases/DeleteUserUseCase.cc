@@ -17,7 +17,7 @@ drogon::Task<> DeleteUserUseCase::execute(std::string userId, std::optional<std:
     const bool removed = co_await repository_->remove(std::move(userId), expectedVersion);
 
     if (!removed) {
-        throw shared::NotFoundError("User not found");
+        throw shared::NotFoundError("user not found");
     }
 }
 

@@ -82,8 +82,8 @@ DROGON_TEST(TripDtoFromJsonRejectsInvalidDate) {
 }
 
 DROGON_TEST(TripDtoFromJsonRejectsBodyThatIsNotAnObject) {
-    CHECK(fromJsonError("[]") == "Body must be a JSON object");
-    CHECK(fromJsonError(R"("Beach trip")") == "Body must be a JSON object");
+    CHECK(fromJsonError("[]") == "body must be a JSON object");
+    CHECK(fromJsonError(R"("Beach trip")") == "body must be a JSON object");
 }
 
 // toJson

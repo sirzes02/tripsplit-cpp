@@ -46,8 +46,6 @@ if(TRIPSPLIT_COVERAGE)
     add_link_options(-fprofile-instr-generate)
 endif()
 
-aux_source_directory(filters FILTER_SRC)
-aux_source_directory(plugins PLUGIN_SRC)
 aux_source_directory(models MODEL_SRC)
 file(GLOB_RECURSE APP_SRC CONFIGURE_DEPENDS src/*.cc)
 
@@ -56,7 +54,7 @@ set_source_files_properties(${MODEL_SRC} PROPERTIES COMPILE_OPTIONS "-w")
 
 # App code shared by the server and the tests.
 # OBJECT (not STATIC) so the linker keeps controllers that register themselves with Drogon.
-add_library(tripsplit_core OBJECT ${FILTER_SRC} ${PLUGIN_SRC} ${MODEL_SRC} ${APP_SRC})
+add_library(tripsplit_core OBJECT ${MODEL_SRC} ${APP_SRC})
 target_include_directories(tripsplit_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src
                                                  ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # SYSTEM: warnings in the generated model headers are not reported where our code includes them
@@ -81,8 +79,6 @@ target_compile_options(tripsplit_core PRIVATE ${TRIPSPLIT_WARNING_FLAGS})
 add_executable(${PROJECT_NAME} main.cc)
 target_link_libraries(${PROJECT_NAME} PRIVATE tripsplit_core)
 target_compile_options(${PROJECT_NAME} PRIVATE ${TRIPSPLIT_WARNING_FLAGS})
-
-drogon_create_views(${PROJECT_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/views ${CMAKE_CURRENT_BINARY_DIR})
 
 enable_testing()
 add_subdirectory(test)

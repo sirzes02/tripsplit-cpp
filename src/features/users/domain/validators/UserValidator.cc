@@ -8,6 +8,7 @@
 #include "features/users/domain/models/NewUser.h"
 #include "shared/errors/ValidationError.h"
 #include "shared/text/Text.h"
+#include "shared/validation/RequiredText.h"
 
 namespace tripsplit::users {
 
@@ -44,13 +45,7 @@ NewUser UserValidator::validate(NewUser user) {
     user.name = shared::trim(user.name);
     user.email = toLowerAscii(shared::trim(user.email));
 
-    if (user.name.empty()) {
-        throw shared::ValidationError("name is required");
-    }
-
-    if (shared::characterCount(user.name) > kMaxNameLength) {
-        throw shared::ValidationError("name must be at most " + std::to_string(kMaxNameLength) + " characters");
-    }
+    shared::requireText("name", user.name, kMaxNameLength);
 
     if (user.email.empty()) {
         throw shared::ValidationError("email is required");

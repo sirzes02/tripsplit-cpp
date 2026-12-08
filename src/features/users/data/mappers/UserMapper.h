@@ -1,7 +1,7 @@
 #pragma once
 
+#include "Users.h"
 #include "features/users/domain/models/User.h"
-#include <Users.h>
 
 namespace tripsplit::users {
 

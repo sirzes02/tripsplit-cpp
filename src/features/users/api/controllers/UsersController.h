@@ -1,24 +1,18 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 #include <drogon/HttpController.h>
 
 #include "api/idempotency/IdempotentRequests.h"
-#include "features/users/domain/usecases/CreateUserUseCase.h"
-#include "features/users/domain/usecases/DeleteUserUseCase.h"
-#include "features/users/domain/usecases/GetUserUseCase.h"
-#include "features/users/domain/usecases/ListUsersUseCase.h"
-#include "features/users/domain/usecases/UpdateUserUseCase.h"
+#include "features/users/domain/usecases/UserUseCases.h"
 
 namespace tripsplit::users {
 
 class UsersController : public drogon::HttpController<UsersController, false> {
 public:
-    UsersController(std::shared_ptr<CreateUserUseCase> createUser, std::shared_ptr<ListUsersUseCase> listUsers,
-                    std::shared_ptr<GetUserUseCase> getUser, std::shared_ptr<UpdateUserUseCase> updateUser,
-                    std::shared_ptr<DeleteUserUseCase> deleteUser,
-                    std::shared_ptr<api::IdempotentRequests> idempotentRequests);
+    UsersController(UserUseCases useCases, std::shared_ptr<api::IdempotentRequests> idempotentRequests);
 
     METHOD_LIST_BEGIN
     ADD_METHOD_TO(UsersController::list, "/api/v1/users", drogon::Get);
@@ -35,11 +29,7 @@ public:
     drogon::Task<drogon::HttpResponsePtr> remove(drogon::HttpRequestPtr request, std::string userId);
 
 private:
-    std::shared_ptr<CreateUserUseCase> createUser_;
-    std::shared_ptr<ListUsersUseCase> listUsers_;
-    std::shared_ptr<GetUserUseCase> getUser_;
-    std::shared_ptr<UpdateUserUseCase> updateUser_;
-    std::shared_ptr<DeleteUserUseCase> deleteUser_;
+    UserUseCases useCases_;
     std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
 };
 

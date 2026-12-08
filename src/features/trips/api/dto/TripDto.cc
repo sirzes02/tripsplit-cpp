@@ -1,48 +1,19 @@
 #include "features/trips/api/dto/TripDto.h"
 
-#include <chrono>
-#include <string>
-
+#include "api/json/JsonFields.h"
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
-#include "shared/errors/ValidationError.h"
 #include "shared/time/DateFormat.h"
 
 namespace tripsplit::trips {
 
-namespace {
-
-std::string requireString(const Json::Value& json, const std::string& field) {
-    const Json::Value& value = json[field];
-
-    if (!value.isString()) {
-        throw shared::ValidationError(field + " must be a string");
-    }
-
-    return value.asString();
-}
-
-std::chrono::year_month_day requireDate(const Json::Value& json, const std::string& field) {
-    const auto date = shared::parseDate(requireString(json, field));
-
-    if (!date) {
-        throw shared::ValidationError(field + " must be a date (YYYY-MM-DD)");
-    }
-
-    return *date;
-}
-
-} // namespace
-
 NewTrip TripDto::fromJson(const Json::Value& json) {
-    if (!json.isObject()) {
-        throw shared::ValidationError("Body must be a JSON object");
-    }
+    api::requireObject(json);
 
-    return NewTrip{.name = requireString(json, "name"),
-                   .destination = requireString(json, "destination"),
-                   .startDate = requireDate(json, "startDate"),
-                   .endDate = requireDate(json, "endDate")};
+    return NewTrip{.name = api::requireString(json, "name"),
+                   .destination = api::requireString(json, "destination"),
+                   .startDate = api::requireDate(json, "startDate"),
+                   .endDate = api::requireDate(json, "endDate")};
 }
 
 Json::Value TripDto::toJson(const Trip& trip) {
