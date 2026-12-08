@@ -46,6 +46,17 @@ DROGON_TEST(CreateTripReturnsTripFromRepository) {
     CHECK(sut.repository->lastCreatedTrip->destination == "Colombia");
 }
 
+DROGON_TEST(CreateTripStoresTrimmedText) {
+    auto sut = makeSut();
+    auto newTrip = makeNewTrip();
+    newTrip.name = "  Cartagena  ";
+
+    (void)drogon::sync_wait(sut.useCase.execute(newTrip));
+
+    REQUIRE(sut.repository->lastCreatedTrip.has_value());
+    CHECK(sut.repository->lastCreatedTrip->name == "Cartagena");
+}
+
 DROGON_TEST(CreateTripAcceptsSameDayTrip) {
     auto sut = makeSut();
     auto newTrip = makeNewTrip();

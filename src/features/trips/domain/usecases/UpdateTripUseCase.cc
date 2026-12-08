@@ -15,9 +15,9 @@ namespace tripsplit::trips {
 UpdateTripUseCase::UpdateTripUseCase(std::shared_ptr<TripRepository> repository) : repository_(std::move(repository)) {}
 
 drogon::Task<Trip> UpdateTripUseCase::execute(std::string tripId, NewTrip changes) const {
-    TripValidator::validate(changes);
+    NewTrip validChanges = TripValidator::validate(std::move(changes));
 
-    auto trip = co_await repository_->update(std::move(tripId), std::move(changes));
+    auto trip = co_await repository_->update(std::move(tripId), std::move(validChanges));
 
     if (!trip) {
         throw shared::NotFoundError("trip not found");

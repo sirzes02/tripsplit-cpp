@@ -22,7 +22,8 @@ set_source_files_properties(${MODEL_SRC} PROPERTIES COMPILE_OPTIONS "-Wno-unused
 add_library(tripsplit_core OBJECT ${CTL_SRC} ${FILTER_SRC} ${PLUGIN_SRC} ${MODEL_SRC} ${APP_SRC})
 target_include_directories(tripsplit_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src
                                                  ${CMAKE_CURRENT_SOURCE_DIR}/models)
-target_link_libraries(tripsplit_core PUBLIC Drogon::Drogon)
+# SQLite3_lib comes from Drogon's FindSQLite3 module (found by find_package(Drogon)); SqliteMigrator uses its C API.
+target_link_libraries(tripsplit_core PUBLIC Drogon::Drogon SQLite3_lib)
 target_compile_options(tripsplit_core PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(${PROJECT_NAME} main.cc)

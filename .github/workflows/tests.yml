@@ -25,13 +25,6 @@ jobs:
       - name: Run tests
         run: ./build/test/tripsplit_test
 
-      - name: Create database
-        run: |
-          mkdir -p data
-          for migration in db/migrations/*.sql; do
-            sqlite3 data/tripsplit.db < "$migration"
-          done
-
       - name: Start server
         run: |
           ./build/tripsplit > server.log 2>&1 &

@@ -4,10 +4,11 @@
 
 # --- Create a trip --------------------------------------------------------
 # Returns 201 with the created trip; the server assigns id and createdAt.
+# name and destination are trimmed and must have 1 to 64 characters.
 POST {{host}}/api/v1/trips
 Content-Type: application/json
 {
-    "name": "Beach trip",
+    "name": "  Beach trip  ",
     "destination": "Cartagena",
     "startDate": "2027-01-10",
     "endDate": "2027-01-15"

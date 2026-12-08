@@ -4,26 +4,11 @@
 
 #include <trantor/utils/Logger.h>
 
+#include "api/ErrorResponses.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
 
 namespace tripsplit::api {
-
-namespace {
-
-drogon::HttpResponsePtr makeErrorResponse(drogon::HttpStatusCode status, const std::string& code,
-                                          const std::string& message) {
-    Json::Value body;
-    body["error"]["code"] = code;
-    body["error"]["message"] = message;
-
-    auto response = drogon::HttpResponse::newHttpJsonResponse(body);
-    response->setStatusCode(status);
-
-    return response;
-}
-
-} // namespace
 
 void handleException(const std::exception& exception, const drogon::HttpRequestPtr& request,
                      std::function<void(const drogon::HttpResponsePtr&)>&& callback) {

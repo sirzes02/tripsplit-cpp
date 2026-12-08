@@ -1,33 +1,40 @@
 #include "features/trips/domain/models/TripValidator.h"
 
-#include <algorithm>
-#include <cctype>
 #include <string>
+#include <utility>
 
 #include "shared/errors/ValidationError.h"
+#include "shared/text/Text.h"
 
 namespace tripsplit::trips {
 
 namespace {
 
-bool isBlank(const std::string& text) {
-    return std::ranges::all_of(text, [](unsigned char character) { return std::isspace(character) != 0; });
+void validateText(const std::string& field, const std::string& value) {
+    if (value.empty()) {
+        throw shared::ValidationError(field + " is required");
+    }
+
+    if (shared::characterCount(value) > TripValidator::kMaxTextLength) {
+        throw shared::ValidationError(field + " must be at most " + std::to_string(TripValidator::kMaxTextLength) +
+                                      " characters");
+    }
 }
 
 } // namespace
 
-void TripValidator::validate(const NewTrip& trip) {
-    if (isBlank(trip.name)) {
-        throw shared::ValidationError("name is required");
-    }
+NewTrip TripValidator::validate(NewTrip trip) {
+    trip.name = shared::trim(trip.name);
+    trip.destination = shared::trim(trip.destination);
 
-    if (isBlank(trip.destination)) {
-        throw shared::ValidationError("destination is required");
-    }
+    validateText("name", trip.name);
+    validateText("destination", trip.destination);
 
     if (trip.endDate < trip.startDate) {
         throw shared::ValidationError("endDate must be on or after startDate");
     }
+
+    return trip;
 }
 
 } // namespace tripsplit::trips
