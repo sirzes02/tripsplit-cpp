@@ -9,6 +9,7 @@
 #include "api/logging/RequestLogging.h"
 #include "app/AppConfig.h"
 #include "app/AppDependencies.h"
+#include "features/expenses/api/controllers/ExpensesController.h"
 #include "features/health/api/controllers/HealthController.h"
 #include "features/participants/api/controllers/ParticipantsController.h"
 #include "features/trips/api/controllers/TripsController.h"
@@ -41,6 +42,9 @@ int main() {
 
     drogon::app().registerController(std::make_shared<tripsplit::participants::ParticipantsController>(
         dependencies.participantUseCases(), dependencies.idempotentRequests()));
+
+    drogon::app().registerController(std::make_shared<tripsplit::expenses::ExpenseController>(
+        dependencies.expenseUseCases(), dependencies.idempotentRequests()));
 
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
     tripsplit::api::registerErrorResponses();

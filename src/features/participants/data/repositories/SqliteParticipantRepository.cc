@@ -34,8 +34,9 @@ using Participants = drogon_model::sqlite3::Participants;
 
 // How SQLite reports a write that breaks UNIQUE (trip_id, email)
 constexpr std::string_view kEmailTakenMessage = "UNIQUE constraint failed: participants.trip_id, participants.email";
-// How SQLite reports an insert whose trip_id is not in trips (needs PRAGMA foreign_keys = ON, see SqlitePragmas.h)
-constexpr std::string_view kTripMissingMessage = "FOREIGN KEY constraint failed";
+// How SQLite reports a broken foreign key (needs PRAGMA foreign_keys = ON, see SqlitePragmas.h): on insert, trip_id is
+// not in trips; on delete, an expense still names the participant
+constexpr std::string_view kForeignKeyFailedMessage = "FOREIGN KEY constraint failed";
 
 // Turns the database error into a domain error; any other database error is left for the caller to rethrow.
 void throwIfConstraintFailed(const drogon::orm::DrogonDbException& error) {
@@ -45,7 +46,7 @@ void throwIfConstraintFailed(const drogon::orm::DrogonDbException& error) {
         throw shared::ConflictError("email is already used by another participant of this trip");
     }
 
-    if (message.find(kTripMissingMessage) != std::string_view::npos) {
+    if (message.find(kForeignKeyFailedMessage) != std::string_view::npos) {
         throw shared::NotFoundError("trip not found");
     }
 }
@@ -137,9 +138,20 @@ SqliteParticipantRepository::update(std::string tripId, std::string participantI
 
 drogon::Task<bool> SqliteParticipantRepository::remove(std::string tripId, std::string participantId,
                                                        std::optional<std::int64_t> expectedVersion) {
-    const auto result = co_await dbClient()->execSqlCoro(
-        "DELETE FROM participants WHERE id = ? AND trip_id = ? AND (? IS NULL OR version = ?)", participantId, tripId,
-        expectedVersion, expectedVersion);
+    drogon::orm::Result result{nullptr};
+
+    try {
+        result = co_await dbClient()->execSqlCoro(
+            "DELETE FROM participants WHERE id = ? AND trip_id = ? AND (? IS NULL OR version = ?)", participantId,
+            tripId, expectedVersion, expectedVersion);
+    } catch (const drogon::orm::DrogonDbException& error) {
+        // expenses and expense_shares point at participants with no ON DELETE action, so SQLite refuses
+        if (std::string_view(error.base().what()).find(kForeignKeyFailedMessage) != std::string_view::npos) {
+            throw shared::ConflictError("participant is used by expenses of the trip: change or delete them first");
+        }
+
+        throw;
+    }
 
     if (result.affectedRows() == 0) {
         co_await throwIfVersionConflict(std::move(tripId), std::move(participantId), expectedVersion);

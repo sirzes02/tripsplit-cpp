@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -21,5 +22,14 @@ void requireObject(const Json::Value& json);
 
 // The field as a date (YYYY-MM-DD); throws when it is missing, not a string or not a valid date.
 [[nodiscard]] std::chrono::year_month_day requireDate(const Json::Value& json, const std::string& field);
+
+// The field as a whole number; throws when it is missing or of another type (12.5, "12").
+[[nodiscard]] std::int64_t requireInt64(const Json::Value& json, const std::string& field);
+
+// The field as a timestamp (YYYY-MM-DDTHH:MM:SSZ, UTC); throws when it is missing, not a string or not valid.
+[[nodiscard]] std::chrono::sys_seconds requireTimestamp(const Json::Value& json, const std::string& field);
+
+// The field as an array; throws when it is missing or of another type.
+[[nodiscard]] const Json::Value& requireArray(const Json::Value& json, const std::string& field);
 
 } // namespace tripsplit::api

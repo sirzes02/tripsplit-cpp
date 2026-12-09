@@ -3,6 +3,8 @@
 #include <chrono>
 #include <memory>
 
+#include "features/expenses/data/repositories/SqliteExpenseRepository.h"
+#include "features/expenses/domain/usecases/ExpenseUseCases.h"
 #include "features/health/data/checks/SqliteDatabaseCheck.h"
 #include "features/health/domain/usecases/CheckReadinessUseCase.h"
 #include "features/participants/data/repositories/SqliteParticipantRepository.h"
@@ -27,6 +29,7 @@ AppDependencies::AppDependencies()
 
       tripUseCases_(std::make_shared<trips::SqliteTripRepository>(clock_, idGenerator_)),
       participantUseCases_(std::make_shared<participants::SqliteParticipantRepository>(clock_, idGenerator_)),
+      expenseUseCases_(std::make_shared<expenses::SqliteExpenseRepository>(clock_, idGenerator_)),
 
       databaseCheck_(std::make_shared<health::SqliteDatabaseCheck>()),
       checkReadinessUseCase_(std::make_shared<health::CheckReadinessUseCase>(databaseCheck_)) {}

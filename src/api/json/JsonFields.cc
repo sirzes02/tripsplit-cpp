@@ -1,6 +1,7 @@
 #include "api/json/JsonFields.h"
 
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -41,6 +42,36 @@ std::chrono::year_month_day requireDate(const Json::Value& json, const std::stri
     }
 
     return *date;
+}
+
+std::int64_t requireInt64(const Json::Value& json, const std::string& field) {
+    const Json::Value& value = json[field];
+
+    if (!value.isInt64()) {
+        throw shared::ValidationError(field + " must be an integer");
+    }
+
+    return value.asInt64();
+}
+
+std::chrono::sys_seconds requireTimestamp(const Json::Value& json, const std::string& field) {
+    const auto timestamp = shared::parseTimestamp(requireString(json, field));
+
+    if (!timestamp) {
+        throw shared::ValidationError(field + " must be a timestamp (YYYY-MM-DDTHH:MM:SSZ)");
+    }
+
+    return *timestamp;
+}
+
+const Json::Value& requireArray(const Json::Value& json, const std::string& field) {
+    const Json::Value& value = json[field];
+
+    if (!value.isArray()) {
+        throw shared::ValidationError(field + " must be an array");
+    }
+
+    return value;
 }
 
 } // namespace tripsplit::api

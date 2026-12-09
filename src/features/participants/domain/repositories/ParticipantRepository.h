@@ -36,6 +36,7 @@ public:
                                                             NewParticipant changes,
                                                             std::optional<std::int64_t> expectedVersion) = 0;
     // Returns false if the participant does not exist in the trip; throws shared::VersionConflictError as update does
+    // and shared::ConflictError if an expense of the trip names the participant (as payer or in its shares).
     virtual drogon::Task<bool> remove(std::string tripId, std::string participantId,
                                       std::optional<std::int64_t> expectedVersion) = 0;
 };

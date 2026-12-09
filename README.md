@@ -227,7 +227,7 @@ reads the request with `api::PageQuery`, the use case gets a `shared::PageReques
 `api::PageJson`.
 
 `AppDependencies` (`src/app/`) builds repositories and use cases once. Each feature groups its use cases in a
-`<Feature>UseCases` struct (`TripUseCases`, `ParticipantUseCases`) that its controller receives whole. `main.cc` creates the
+`<Feature>UseCases` struct (`TripUseCases`, `ParticipantUseCases`, `ExpenseUseCases`) that its controller receives whole. `main.cc` creates the
 controllers from it and registers them with `drogon::app().registerController(...)`.
 Async work uses C++20 coroutines (`drogon::Task<>`, `co_await`).
 
@@ -289,11 +289,16 @@ hurl/
 │   ├── pagination.hurl    # limit, cursor and their errors
 │   ├── idempotency.hurl   # Idempotency-Key retries, reuse and invalid keys
 │   └── errors.hurl        # 400, 404, 405 and 412 responses
-└── participants/
-    ├── crud.hurl          # create, list, get, update and delete a participant of a trip
+├── participants/
+│   ├── crud.hurl          # create, list, get, update and delete a participant of a trip
+│   ├── pagination.hurl    # limit, cursor and their errors
+│   ├── idempotency.hurl   # a retry returns the same participant instead of a 409
+│   └── errors.hurl        # 400, 404, 409 (email already used) and 412 responses
+└── expenses/
+    ├── crud.hurl          # create, list, get, update and delete an expense with its shares
     ├── pagination.hurl    # limit, cursor and their errors
-    ├── idempotency.hurl   # a retry returns the same participant instead of a 409
-    └── errors.hurl        # 400, 404, 409 (email already used) and 412 responses
+    ├── idempotency.hurl   # a retry returns the same expense instead of a duplicate
+    └── errors.hurl        # 400 (money, currency, shares, participants), 404 and 412 responses
 ```
 
 ### Conventions
@@ -309,7 +314,7 @@ hurl/
 - `POST` accepts an optional `Idempotency-Key` header (a UUID per operation). If the response is lost, retry with
   the same key: you get the first response again (`Idempotent-Replayed: true`) instead of a duplicate. Reusing a key
   for a different body is `422 idempotency_key_reused`; retrying while the first request is still running is
-  `409 request_in_progress`. Keys are remembered for 24 hours. See `hurl/trips/idempotency.hurl` and `hurl/participants/idempotency.hurl`.
+  `409 request_in_progress`. Keys are remembered for 24 hours. See the `idempotency.hurl` file of each feature.
 - Lists are paginated with a cursor, newest first:
 
   ```text
@@ -319,8 +324,8 @@ hurl/
 
   `limit` is 1–100 (default 20). Pass the `nextCursor` of a response to get the next page; `null` means there are no
   more. The cursor is opaque: do not build or modify it. Items created while paginating do not shift the pages, so no
-  item is repeated or skipped. `GET /api/v1/trips/{tripId}/participants` works the same way, with the items under
-  `"participants"`.
+  item is repeated or skipped. `GET /api/v1/trips/{tripId}/participants` and `GET /api/v1/trips/{tripId}/expenses`
+  work the same way, with the items under `"participants"` and `"expenses"`.
 - Errors always have this shape:
 
   ```json
@@ -332,7 +337,7 @@ hurl/
   | 400    | `validation_error`   | Invalid JSON, wrong field type, rule broken |
   | 404    | `not_found`          | The resource or the route does not exist    |
   | 405    | `method_not_allowed` | The route exists, but not with that method  |
-  | 409    | `conflict`           | A unique value is taken (an email in a trip) |
+  | 409    | `conflict`           | A unique value is taken (an email in a trip), or a participant to remove is in an expense |
   | 409    | `request_in_progress` | Same `Idempotency-Key` while the first request runs |
   | 412    | `version_conflict`   | `If-Match` has an old version               |
   | 413    | `payload_too_large`  | The body is larger than 1 MB                |
@@ -347,6 +352,13 @@ hurl/
   none). When given, it is trimmed and stored in lowercase, has at most 254 characters, must look like an address
   (`name@domain.tld`) and must be unique within the trip: another participant of the trip with the same email is
   `409 conflict`. A participant of another trip, or a request for an unknown trip, is `404 not_found`.
+- A participant named by an expense (as payer or in its shares) cannot be removed: `409 conflict`. Change or delete
+  those expenses first. Deleting the trip deletes everything in it.
+- Money is an integer number of cents (`amountCents`, 1 to 10^12), never a decimal; `currencyCode` is a 3-letter
+  ISO 4217 code, stored in uppercase. An expense is split in `shares`: each says which part a participant owes in
+  basis points (`shareBasisPoints`, 10000 = 100 %), all of them adding up to 10000, with no participant twice. The
+  server computes each `amountOwedCents` so they add up to `amountCents` exactly (docs/adr/0012). The payer and the
+  participants of the shares must be participants of the trip (`400 validation_error` otherwise).
 
 ### Endpoints
 
@@ -364,6 +376,11 @@ hurl/
 | `GET`    | `/api/v1/trips/{tripId}/participants/{participantId}` | 200 | Get a participant |
 | `PUT`    | `/api/v1/trips/{tripId}/participants/{participantId}` | 200 | Replace a participant |
 | `DELETE` | `/api/v1/trips/{tripId}/participants/{participantId}` | 204 | Remove a participant |
+| `GET`    | `/api/v1/trips/{tripId}/expenses`                     | 200 | List the trip's expenses with their shares (paginated) |
+| `POST`   | `/api/v1/trips/{tripId}/expenses`                     | 201 | Add an expense to the trip |
+| `GET`    | `/api/v1/trips/{tripId}/expenses/{expenseId}`         | 200 | Get an expense |
+| `PUT`    | `/api/v1/trips/{tripId}/expenses/{expenseId}`         | 200 | Replace an expense and its shares |
+| `DELETE` | `/api/v1/trips/{tripId}/expenses/{expenseId}`         | 204 | Delete an expense |
 
 Open the `.hurl` files for the exact request bodies and responses.
 

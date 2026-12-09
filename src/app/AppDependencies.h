@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "api/idempotency/IdempotentRequests.h"
+#include "features/expenses/domain/usecases/ExpenseUseCases.h"
 #include "features/health/domain/checks/DatabaseCheck.h"
 #include "features/health/domain/usecases/CheckReadinessUseCase.h"
 #include "features/participants/domain/usecases/ParticipantUseCases.h"
@@ -20,6 +21,7 @@ public:
 
     [[nodiscard]] const trips::TripUseCases& tripUseCases() const { return tripUseCases_; }
     [[nodiscard]] const participants::ParticipantUseCases& participantUseCases() const { return participantUseCases_; }
+    [[nodiscard]] const expenses::ExpenseUseCases& expenseUseCases() const { return expenseUseCases_; }
 
     [[nodiscard]] std::shared_ptr<api::IdempotentRequests> idempotentRequests() const { return idempotentRequests_; }
     [[nodiscard]] std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase() const {
@@ -35,6 +37,7 @@ private:
 
     trips::TripUseCases tripUseCases_;
     participants::ParticipantUseCases participantUseCases_;
+    expenses::ExpenseUseCases expenseUseCases_;
 
     std::shared_ptr<health::DatabaseCheck> databaseCheck_;
     std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase_;
