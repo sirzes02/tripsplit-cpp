@@ -7,14 +7,13 @@
 #include <drogon/drogon_test.h>
 
 #include "features/expenses/domain/models/ExpenseShare.h"
-#include "features/expenses/domain/validators/ExpenseValidator.h"
+#include "shared/validation/Money.h"
 #include "support/ExpenseTestData.h"
 
 namespace {
 
 using tripsplit::expenses::ExpenseShare;
 using tripsplit::expenses::ExpenseSplitter;
-using tripsplit::expenses::ExpenseValidator;
 using tripsplit::expenses::testdata::makeShare;
 
 std::vector<ExpenseShare> inThirds() {
@@ -84,8 +83,8 @@ DROGON_TEST(ExpenseSplitterTotalAlwaysMatchesAmount) {
 }
 
 DROGON_TEST(ExpenseSplitterHandlesLargestAmountWithoutOverflow) {
-    const auto shares = ExpenseSplitter::split(ExpenseValidator::kMaxAmountCents, inThirds());
+    const auto shares = ExpenseSplitter::split(tripsplit::shared::kMaxAmountCents, inThirds());
 
-    CHECK(totalOwed(shares) == ExpenseValidator::kMaxAmountCents);
+    CHECK(totalOwed(shares) == tripsplit::shared::kMaxAmountCents);
     CHECK(shares[2].amountOwedCents == 333'400'000'000);
 }

@@ -1,6 +1,5 @@
 #include "features/expenses/domain/validators/ExpenseValidator.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -13,17 +12,12 @@
 #include "features/expenses/domain/services/ExpenseSplitter.h"
 #include "shared/errors/ValidationError.h"
 #include "shared/text/Text.h"
+#include "shared/validation/Money.h"
 #include "shared/validation/RequiredText.h"
 
 namespace tripsplit::expenses {
 
 namespace {
-
-// Three letters A-Z. Whether ISO 4217 actually lists the code is not checked: the app only shows it.
-bool isCurrencyCode(std::string_view code) {
-    return code.size() == 3 &&
-           std::ranges::all_of(code, [](unsigned char character) { return character >= 'A' && character <= 'Z'; });
-}
 
 void validateShares(const std::vector<ExpenseShare>& shares) {
     if (shares.empty()) {
@@ -65,16 +59,8 @@ NewExpense ExpenseValidator::validate(NewExpense expense) {
     expense.description = shared::trim(expense.description);
     shared::requireText("description", expense.description, kMaxDescriptionLength);
 
-    if (expense.amountCents < 1 || expense.amountCents > kMaxAmountCents) {
-        throw shared::ValidationError("amountCents must be between 1 and " + std::to_string(kMaxAmountCents));
-    }
-
-    expense.currencyCode = shared::toUpperAscii(shared::trim(expense.currencyCode));
-
-    if (!isCurrencyCode(expense.currencyCode)) {
-        throw shared::ValidationError("currencyCode must be a 3-letter ISO 4217 code, such as COP or USD");
-    }
-
+    shared::requireAmountCents("amountCents", expense.amountCents);
+    expense.currencyCode = shared::requireCurrencyCode("currencyCode", expense.currencyCode);
     expense.paidByParticipantId = shared::trim(expense.paidByParticipantId);
 
     if (expense.paidByParticipantId.empty()) {

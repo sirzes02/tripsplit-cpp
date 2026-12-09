@@ -118,7 +118,7 @@ DELETE {{host}}/api/v1/trips/{{trip_id}}/participants/{{luis_id}}
 HTTP 409
 [Asserts]
 jsonpath "$.error.code" == "conflict"
-jsonpath "$.error.message" == "participant is used by expenses of the trip: change or delete them first"
+jsonpath "$.error.message" == "participant is used by expenses or settlements of the trip: change or delete them first"
 
 # --- Delete an expense ----------------------------------------------------
 DELETE {{host}}/api/v1/trips/{{trip_id}}/expenses/{{expense_id}}

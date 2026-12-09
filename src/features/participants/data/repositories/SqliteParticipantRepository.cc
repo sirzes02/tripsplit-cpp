@@ -148,9 +148,10 @@ drogon::Task<bool> SqliteParticipantRepository::remove(std::string tripId, std::
         co_return co_await shared::deleteVersioned<Participants>(dbClient(), std::move(participantId), expectedVersion,
                                                                  kEntityName, inTrip(std::move(tripId)));
     } catch (const drogon::orm::DrogonDbException& error) {
-        // expenses and expense_shares point at participants with no ON DELETE action, so SQLite refuses
+        // expenses, expense_shares and settlements point at participants with no ON DELETE action, so SQLite refuses
         if (shared::isForeignKeyViolation(error)) {
-            throw shared::ConflictError("participant is used by expenses of the trip: change or delete them first");
+            throw shared::ConflictError(
+                "participant is used by expenses or settlements of the trip: change or delete them first");
         }
 
         throw;

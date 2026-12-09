@@ -37,7 +37,7 @@
 - Pass non-trivial parameters by `const&`. Leave unused parameters unnamed (`const HttpRequestPtr& /*req*/`).
 - Use `std::optional` instead of sentinel values; add `[[nodiscard]]` to functions whose result must be used.
 - Never read the time directly (`system_clock::now()`): take a `shared::Clock` (`SystemClock` in `AppDependencies`) so tests can fix it with `testsupport::FixedClock`. The exceptions are the access log (`src/api/logging/RequestLogging.cc`), which measures how long the request took against Drogon's `request->creationDate()`, and `shared::UuidV7Generator`, which needs milliseconds (docs/adr/0011).
-- Money is never `double`: use `int64_t` cents (`amountCents`).
+- Money is never `double`: use `int64_t` cents (`amountCents`). Check amounts and currency codes with `shared::requireAmountCents` / `shared::requireCurrencyCode` (`src/shared/validation/Money.h`), never with copies in a feature validator.
 
 ## Testing
 

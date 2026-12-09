@@ -8,6 +8,7 @@
 
 #include "features/expenses/domain/models/NewExpense.h"
 #include "shared/errors/ValidationError.h"
+#include "shared/validation/Money.h"
 #include "support/ExpenseTestData.h"
 
 namespace {
@@ -59,7 +60,7 @@ DROGON_TEST(ExpenseValidatorComputesAmountOwedIgnoringTheGivenOnes) {
 DROGON_TEST(ExpenseValidatorAcceptsLimits) {
     CHECK_NOTHROW((void)ExpenseValidator::validate(changed([](NewExpense& expense) {
         expense.description = std::string(ExpenseValidator::kMaxDescriptionLength, 'a');
-        expense.amountCents = ExpenseValidator::kMaxAmountCents;
+        expense.amountCents = tripsplit::shared::kMaxAmountCents;
     })));
     CHECK_NOTHROW((void)ExpenseValidator::validate(changed([](NewExpense& expense) {
         expense.amountCents = 1;
@@ -73,7 +74,7 @@ DROGON_TEST(ExpenseValidatorRejectsInvalidFields) {
         [](NewExpense& expense) { expense.description = std::string(101, 'a'); },
         [](NewExpense& expense) { expense.amountCents = 0; },
         [](NewExpense& expense) { expense.amountCents = -100; },
-        [](NewExpense& expense) { expense.amountCents = ExpenseValidator::kMaxAmountCents + 1; },
+        [](NewExpense& expense) { expense.amountCents = tripsplit::shared::kMaxAmountCents + 1; },
         [](NewExpense& expense) { expense.currencyCode = "CO"; },
         [](NewExpense& expense) { expense.currencyCode = "COPS"; },
         [](NewExpense& expense) { expense.currencyCode = "C0P"; },
