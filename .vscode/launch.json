@@ -1,0 +1,41 @@
+{
+    // Run and Debug (F5), with the CodeLLDB extension (recommended in extensions.json). Each configuration builds the
+    // dev preset first.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug server",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/tripsplit",
+            // config.json, data/ and db/migrations/ are read from the project folder
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        },
+        {
+            "name": "Debug all tests",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/test/tripsplit_test",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        },
+        {
+            "name": "Debug one test",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/dev/test/tripsplit_test",
+            // The DROGON_TEST name, such as CreateTripRejectsEndDateBeforeStartDate (list them with tripsplit_test -l)
+            "args": ["-r", "${input:testName}"],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build (dev)"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "testName",
+            "type": "promptString",
+            "description": "DROGON_TEST name to debug"
+        }
+    ]
+}

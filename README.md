@@ -2,78 +2,34 @@
 
 TripSplit API is the C++ backend for TripSplit, built with [Drogon](https://github.com/drogonframework/drogon).
 
-## Development setup
+## Quick start
 
-Install the tools used by the project:
-
-```sh
-brew install drogon cmake ninja clang-format hurl
-```
-
-On Windows, see [Windows](#windows).
-
-After cloning the repository, run this once from the project directory to enable the shared git hooks:
+On macOS with [Homebrew](https://brew.sh) (on Windows, see [Windows](#windows)):
 
 ```sh
-git config core.hooksPath scripts/hooks
+git clone <repository-url> tripsplit && cd tripsplit
+./scripts/setup.sh        # tools, git hooks, build and tests, in one go
+./build/dev/tripsplit     # the server, on http://localhost:5555
+./scripts/api-test.sh     # the API tests, against a server of their own
 ```
 
-The pre-commit hook runs clang-format on the staged C++ files and stages the formatted result.
+`setup.sh` installs the missing tools of the `Brewfile` (it never upgrades what you have), installs clang-tidy with
+pip, turns on the git hooks, builds the `dev` preset and runs the tests. Run it again whenever you like: it skips what
+is already done.
 
-The commit message is also validated. Use the Conventional Commits format:
+In VS Code, open the project folder and install the recommended extensions. `Cmd+Shift+B` builds, Terminal > Run Task
+runs the tests, the server, the formatter and clang-tidy, and `F5` debugs the server or the tests.
 
-```text
-type: short description
-type(scope): short description
-```
-
-Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, and `revert`. For example: `feat(trips): add trip creation endpoint`.
-
-You can also format the whole project at any time:
-
-```sh
-./scripts/format.sh
-```
-
-CI runs `./scripts/format.sh --check`, which fails if any file is not formatted. Run it locally before pushing if you skipped
-the hook.
-
-### Static analysis
-
-`clang-tidy` checks the project's own code with the rules in `.clang-tidy` (`test/.clang-tidy` relaxes three of them
-that clash with the Drogon test macros). Every finding is an error, and CI fails on any. It is installed with pip, a
-small package that does not touch Homebrew or Xcode, at the version CI uses:
-
-```sh
-pip3 install --user clang-tidy==22.1.8
-```
-
-Then, after `cmake --preset dev` (it reads `build/dev/compile_commands.json`):
-
-```sh
-./scripts/tidy.sh                                  # every file
-./scripts/tidy.sh src/shared/db/TripScope.cc       # only some files
-```
-
-clangd shows the same findings in the editor as you type (`.clangd` turns on the checks it skips by default). Its
-clang-tidy comes with clangd (Xcode's is version 21), so a check new in 22 may only show up in `./scripts/tidy.sh` and CI.
-
-A finding is fixed in the code. When a check is wrong for this project, it is disabled in `.clang-tidy` with the reason
-next to it; a single line that has to stay as it is gets `// NOLINTNEXTLINE(check-name): reason`.
-
-For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ IntelliSense engine disabled. VS Code
-suggests the right extensions when you open the folder (`.vscode/extensions.json`); clangd reads the `compile_commands.json`
-of the `dev` preset (`.clangd`), so run `cmake --preset dev` once first.
-
-`.editorconfig` sets UTF-8, LF line endings, a final newline and the indentation of the other files (4 spaces; 2 in
-YAML). VS Code needs the EditorConfig extension (recommended); CLion and most other editors read it on their own.
+How to format, analyze, test and commit a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Requirements
+
+All of them are in the `Brewfile`, which `./scripts/setup.sh` and CI install, except clang-tidy (pip).
 
 - C++20 compiler (Apple Clang or Clang)
 - Drogon 1.9.14, CMake 3.25 or later, Ninja
 - clang-format 23. Formatting output changes between major versions; keep local and CI versions in sync.
-- clang-tidy 22.1.8 for static analysis (see [Static analysis](#static-analysis))
+- clang-tidy 22.1.8 for static analysis ([CONTRIBUTING.md](CONTRIBUTING.md#static-analysis))
 
 ## Building and running
 
@@ -296,8 +252,8 @@ Tests use the Drogon test framework (`DROGON_TEST`). There are two kinds:
 ```
 
 Builds the `coverage` preset (`build/coverage/`) and runs both kinds of tests: the unit and
-integration tests, and the API tests (Hurl) against an instrumented server on port 5599 with its own database
-(`build/coverage/coverage.db`), so it does not clash with a development server. It merges both results, prints the
+integration tests, and the API tests (`./scripts/api-test.sh`) against an instrumented server on port 5599 with a
+temporary database, so it does not clash with a development server. It merges both results, prints the
 covered lines, functions and branches per file of `src/`, and writes an HTML report to
 `build/coverage/coverage/index.html`. Requires `hurl`.
 
@@ -439,13 +395,20 @@ Open the `.hurl` files for the exact request bodies and responses.
 
 ### Running the API tests
 
-With the server running, from the project directory:
+```sh
+./scripts/api-test.sh                          # every file
+./scripts/api-test.sh hurl/trips/crud.hurl     # only some files
+```
+
+The script builds the `dev` preset, starts its own server on port 5556 with an empty temporary database, runs Hurl and
+stops the server; if a test fails, it prints the server log. CI runs it too (`--preset sanitize` for the sanitizer
+job). It does not touch your development server or its data.
+
+To send requests to the server you started yourself (`./build/dev/tripsplit`, port 5555):
 
 ```sh
 hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"
 ```
-
-Other useful commands:
 
 ```sh
 # Send the requests of one file and print the last response body
@@ -458,7 +421,8 @@ hurl --variables-file hurl/local.env --to-entry 1 --verbose hurl/trips/crud.hurl
 hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl" --report-html build/hurl-report
 ```
 
-The API tests use the local database. Each file deletes what it creates, but a failed run can leave rows behind.
+Against your own server, the requests use its database: each file deletes what it creates, but a failed run can
+leave rows behind.
 
 ### Adding an endpoint
 

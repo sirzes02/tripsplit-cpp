@@ -81,13 +81,14 @@
 
 ## Build workflow
 
+- New clone: `./scripts/setup.sh` (Brewfile tools, clang-tidy, git hooks, build, tests). A new tool goes in the `Brewfile`, which CI installs too (`.github/actions/setup`); never `brew install` it only in a workflow.
 - Presets in `CMakePresets.json` (`dev`, `sanitize`, `coverage`, `release`), each in `build/<preset>/`. Configure: `cmake --preset dev` · Build: `cmake --build --preset dev` · Tests: `ctest --preset dev` (or `./build/dev/test/tripsplit_test`)
 - Test files are found by a glob at configure time: after adding one, run `cmake --preset dev` again or `ctest` will not list its tests.
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
-- API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
+- API tests: `./scripts/api-test.sh` (own server on a temporary database; `--preset`, `--port`, or some `.hurl` files). Against a running server: `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`.
 - Format: `./scripts/format.sh` · Check only (CI): `./scripts/format.sh --check`.
 - Static analysis: `./scripts/tidy.sh` (clang-tidy 22, `.clang-tidy`); CI fails on any finding. Fix the code; disable a check only in `.clang-tidy` with its reason, and silence a single line only with `// NOLINTNEXTLINE(check-name): reason`.
-- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. A `clang-tidy` job runs `./scripts/tidy.sh`. CI installs its Homebrew formulas through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. A `clang-tidy` job runs `./scripts/tidy.sh`. CI installs the `Brewfile` through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
 
 ## Token usage
 

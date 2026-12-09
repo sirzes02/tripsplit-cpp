@@ -35,8 +35,6 @@ jobs:
       # Local action: needs the checkout above (.github/actions/setup)
       - name: Set up build tools
         uses: ./.github/actions/setup
-        with:
-          formulas: drogon ninja hurl clang-format
 
       - name: Check formatting
         if: matrix.preset == 'dev'
@@ -51,21 +49,9 @@ jobs:
       - name: Run tests
         run: ctest --preset ${{ matrix.preset }}
 
-      - name: Start server
-        run: |
-          ./build/${{ matrix.preset }}/tripsplit > server.log 2>&1 &
-          for attempt in $(seq 1 30); do
-            curl --silent --fail http://localhost:5555/health/ready && exit 0
-            sleep 1
-          done
-          echo "Server did not start" && cat server.log && exit 1
-
+      # Starts its own server on a temporary database and prints the server log if a test fails
       - name: Run API tests
-        run: hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"
-
-      - name: Show server log
-        if: failure()
-        run: cat server.log
+        run: ./scripts/api-test.sh --preset ${{ matrix.preset }}
 
   clang-tidy:
     name: clang-tidy
@@ -78,8 +64,6 @@ jobs:
 
       - name: Set up build tools
         uses: ./.github/actions/setup
-        with:
-          formulas: drogon ninja
 
       # The version is pinned: a newer clang-tidy brings new checks. Change it here and in scripts/tidy.sh together.
       - name: Install clang-tidy
@@ -102,8 +86,6 @@ jobs:
 
       - name: Set up build tools
         uses: ./.github/actions/setup
-        with:
-          formulas: drogon ninja hurl
 
       # pipefail: without it the step would pass even when coverage.sh fails, since tee succeeds
       - name: Measure coverage

@@ -15,9 +15,11 @@ CMakeUserPresets.json
 *.profraw
 *.profdata
 
-# Editors: only shared recommendations are versioned
+# Editors: only the shared recommendations, tasks and debug configurations are versioned
 .vscode/*
 !.vscode/extensions.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea/
 .cache/
 

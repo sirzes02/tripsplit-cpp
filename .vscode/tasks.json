@@ -1,0 +1,48 @@
+{
+    // Terminal > Run Task (Cmd+Shift+B builds). Every task runs from the project folder, like the scripts.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build (dev)",
+            "type": "shell",
+            "command": "cmake --build --preset dev",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Unit and integration tests",
+            "type": "shell",
+            "command": "ctest --preset dev --output-on-failure",
+            "dependsOn": "Build (dev)",
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "API tests",
+            "type": "shell",
+            "command": "./scripts/api-test.sh",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run server",
+            "type": "shell",
+            "command": "./build/dev/tripsplit",
+            "dependsOn": "Build (dev)",
+            "isBackground": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "Format",
+            "type": "shell",
+            "command": "./scripts/format.sh",
+            "problemMatcher": []
+        },
+        {
+            "label": "clang-tidy",
+            "type": "shell",
+            "command": "./scripts/tidy.sh",
+            "problemMatcher": "$gcc"
+        }
+    ]
+}
