@@ -44,8 +44,9 @@ ctest --preset dev             # unit and integration tests
 ./scripts/api-test.sh          # API tests
 ```
 
-CI also runs the tests and API tests with the `sanitize` preset (ASan + UBSan) and fails if line coverage drops below
-the minimum in `scripts/coverage.sh` (README, Coverage).
+CI runs the tests and API tests with the `sanitize` preset (ASan + UBSan) and with coverage, which fails below the
+minimum in `scripts/coverage.sh` (README, Coverage). Every CI build turns warnings into errors: to see the same locally,
+configure with `cmake --preset dev -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`.
 
 A change to a route updates its requests in `hurl/<feature>/` and the README's endpoint list in the same change. A
 change to how the project is built gets an ADR (`docs/adr/template.md`).

@@ -91,8 +91,10 @@ ctest --preset sanitize
 ASan, and a `std::vector` filled partly by our code and partly by `libdrogon` looks like an overflow to ASan when it is
 not. Set it too when running `./build/sanitize/tripsplit` or the test binary by hand.
 
-CI runs two jobs in parallel: the normal build (formatting check, unit tests, API tests) and the same tests with the
-sanitizers on.
+CI runs three jobs in parallel, all with warnings as errors: Lint (formatting and clang-tidy, without building),
+Sanitizers (the unit and API tests with ASan + UBSan) and Coverage (the same tests, instrumented, with a minimum line
+coverage). A new push to the same branch cancels the run still going, and changes that only touch documentation
+(`*.md`, `docs/`) skip CI.
 
 Dependabot (`.github/dependabot.yml`) opens one pull request a month when the GitHub Actions used by the workflows
 have new versions.

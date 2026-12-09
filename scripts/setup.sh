@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 # The versions CI uses: formatting and static analysis change between major versions
 readonly CLANG_FORMAT_MAJOR="23"
-readonly CLANG_TIDY_VERSION="22.1.8" # also in .github/workflows/tests.yml and scripts/tidy.sh
+readonly CLANG_TIDY_VERSION="22.1.8" # also in .github/workflows/tests.yml (lint job)
 
 step() { echo ""; echo "▶ $1"; }
 warn() { echo "⚠️  $1" >&2; }

@@ -1,9 +1,23 @@
 name: Tests
 
+# A change that only touches documentation builds nothing
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+
+# A new push to the same branch or pull request cancels the run that is still going: only the last one matters
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Homebrew: skip the slow index update and post-install work on every CI run (the runner image is recent enough)
 env:
@@ -11,22 +25,16 @@ env:
   HOMEBREW_NO_INSTALL_CLEANUP: 1
   HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
 
+# Three jobs, each with a reason of its own; every build turns warnings into errors:
+#   lint       formatting and clang-tidy, without building: the quickest to fail
+#   sanitize   build, unit and API tests with ASan + UBSan
+#   coverage   build, unit and API tests with coverage, which may not drop below its minimum
+# There is no plain Debug build: it would run the same tests as the other two and find nothing they miss.
 jobs:
-  test:
-    name: ${{ matrix.name }}
+  lint:
+    name: Lint (format + clang-tidy)
+    # macOS, like the dev machines, so CI and ./scripts/tidy.sh report the same findings
     runs-on: macos-latest
-    env:
-      # libdrogon from Homebrew is not built with ASan: vectors shared with it give false container-overflow reports
-      ASAN_OPTIONS: detect_container_overflow=0
-
-    strategy:
-      fail-fast: false # a sanitizer failure should not cancel the normal build, and vice versa
-      matrix:
-        include:
-          - name: Build and test
-            preset: dev # CMakePresets.json
-          - name: Sanitizers (ASan + UBSan)
-            preset: sanitize
 
     steps:
       - name: Checkout
@@ -37,26 +45,25 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Check formatting
-        if: matrix.preset == 'dev'
         run: ./scripts/format.sh --check
 
+      # The version is pinned: a newer clang-tidy brings new checks. Change it here and in scripts/setup.sh together.
+      - name: Install clang-tidy
+        run: pipx install clang-tidy==22.1.8
+
+      # Only configure: clang-tidy needs compile_commands.json, not a build
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset dev
 
-      - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Run clang-tidy
+        run: ./scripts/tidy.sh
 
-      - name: Run tests
-        run: ctest --preset ${{ matrix.preset }}
-
-      # Starts its own server on a temporary database and prints the server log if a test fails
-      - name: Run API tests
-        run: ./scripts/api-test.sh --preset ${{ matrix.preset }}
-
-  clang-tidy:
-    name: clang-tidy
-    # macOS, like the dev machines, so CI and ./scripts/tidy.sh report the same findings
+  sanitize:
+    name: Sanitizers (ASan + UBSan)
     runs-on: macos-latest
+    env:
+      # libdrogon from Homebrew is not built with ASan: vectors shared with it give false container-overflow reports
+      ASAN_OPTIONS: detect_container_overflow=0
 
     steps:
       - name: Checkout
@@ -65,16 +72,18 @@ jobs:
       - name: Set up build tools
         uses: ./.github/actions/setup
 
-      # The version is pinned: a newer clang-tidy brings new checks. Change it here and in scripts/tidy.sh together.
-      - name: Install clang-tidy
-        run: pipx install clang-tidy==22.1.8
-
-      # Only configure: clang-tidy needs compile_commands.json and the generated headers, not a build
       - name: Configure
-        run: cmake --preset dev
+        run: cmake --preset sanitize -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
 
-      - name: Run clang-tidy
-        run: ./scripts/tidy.sh
+      - name: Build
+        run: cmake --build --preset sanitize
+
+      - name: Run tests
+        run: ctest --preset sanitize
+
+      # Starts its own server on a temporary database and prints the server log if a test fails
+      - name: Run API tests
+        run: ./scripts/api-test.sh --preset sanitize
 
   coverage:
     name: Coverage
@@ -86,6 +95,10 @@ jobs:
 
       - name: Set up build tools
         uses: ./.github/actions/setup
+
+      # coverage.sh configures the preset again, and CMake keeps this option in its cache
+      - name: Configure
+        run: cmake --preset coverage -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
 
       # pipefail: without it the step would pass even when coverage.sh fails, since tee succeeds
       - name: Measure coverage
