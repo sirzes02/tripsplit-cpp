@@ -20,7 +20,8 @@ ExpensesController::ExpensesController(ExpenseUseCases useCases,
                                        std::shared_ptr<api::IdempotentRequests> idempotentRequests)
     : useCases_(std::move(useCases)), idempotentRequests_(std::move(idempotentRequests)) {}
 
-drogon::Task<drogon::HttpResponsePtr> ExpensesController::list(drogon::HttpRequestPtr request, std::string tripId) {
+drogon::Task<drogon::HttpResponsePtr> ExpensesController::list(drogon::HttpRequestPtr request,
+                                                               std::string tripId) const {
     const auto page = co_await useCases_.list.execute(std::move(tripId), api::PageQuery::fromRequest(request));
     const auto body =
         api::PageJson::toJson(page, "expenses", [](const Expense& expense) { return ExpenseDto::toJson(expense); });
@@ -28,24 +29,30 @@ drogon::Task<drogon::HttpResponsePtr> ExpensesController::list(drogon::HttpReque
     co_return drogon::HttpResponse::newHttpJsonResponse(body);
 }
 
-drogon::Task<drogon::HttpResponsePtr> ExpensesController::create(drogon::HttpRequestPtr request, std::string tripId) {
+drogon::Task<drogon::HttpResponsePtr> ExpensesController::create(drogon::HttpRequestPtr request,
+                                                                 std::string tripId) const {
     // With an Idempotency-Key, a retry returns the expense created the first time instead of a duplicate
     co_return co_await idempotentRequests_->handle(
-        request, [this, request, tripId = std::move(tripId)]() -> drogon::Task<drogon::HttpResponsePtr> {
-            const Expense expense =
-                co_await useCases_.create.execute(tripId, ExpenseDto::fromJson(api::requireJsonBody(request)));
-            co_return api::makeVersionedResponse(ExpenseDto::toJson(expense), expense.version, drogon::k201Created);
-        });
+        request, [this, request, tripId = std::move(tripId)] { return createFromBody(request, tripId); });
+}
+
+// A coroutine of its own rather than a coroutine lambda: its parameters are copied into its frame, so nothing it uses
+// can go away while it waits.
+drogon::Task<drogon::HttpResponsePtr> ExpensesController::createFromBody(drogon::HttpRequestPtr request,
+                                                                         std::string tripId) const {
+    const Expense expense =
+        co_await useCases_.create.execute(std::move(tripId), ExpenseDto::fromJson(api::requireJsonBody(request)));
+    co_return api::makeVersionedResponse(ExpenseDto::toJson(expense), expense.version, drogon::k201Created);
 }
 
 drogon::Task<drogon::HttpResponsePtr> ExpensesController::get(drogon::HttpRequestPtr /*request*/, std::string tripId,
-                                                              std::string expenseId) {
+                                                              std::string expenseId) const {
     const Expense expense = co_await useCases_.get.execute(std::move(tripId), std::move(expenseId));
     co_return api::makeVersionedResponse(ExpenseDto::toJson(expense), expense.version);
 }
 
 drogon::Task<drogon::HttpResponsePtr> ExpensesController::update(drogon::HttpRequestPtr request, std::string tripId,
-                                                                 std::string expenseId) {
+                                                                 std::string expenseId) const {
     const auto expectedVersion = api::ETag::expectedVersion(request);
     const Expense expense = co_await useCases_.update.execute(
         std::move(tripId), std::move(expenseId), ExpenseDto::fromJson(api::requireJsonBody(request)), expectedVersion);
@@ -54,7 +61,7 @@ drogon::Task<drogon::HttpResponsePtr> ExpensesController::update(drogon::HttpReq
 }
 
 drogon::Task<drogon::HttpResponsePtr> ExpensesController::remove(drogon::HttpRequestPtr request, std::string tripId,
-                                                                 std::string expenseId) {
+                                                                 std::string expenseId) const {
     co_await useCases_.remove.execute(std::move(tripId), std::move(expenseId), api::ETag::expectedVersion(request));
     co_return api::makeNoContentResponse();
 }

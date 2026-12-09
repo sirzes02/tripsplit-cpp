@@ -37,7 +37,7 @@ Sut makeSut() {
     auto repository = std::make_shared<ExpenseRepositorySpy>();
     repository->stubbedItems = {makeExpense("expense-1")};
 
-    return Sut{repository, UpdateExpenseUseCase(repository)};
+    return Sut{.repository = repository, .useCase = UpdateExpenseUseCase(repository)};
 }
 
 // Luis paid 30.00 USD alone

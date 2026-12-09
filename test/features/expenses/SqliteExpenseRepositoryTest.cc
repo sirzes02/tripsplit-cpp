@@ -55,7 +55,7 @@ SqliteExpenseRepository makeRepository(std::shared_ptr<FixedClock> clock = std::
     insertParticipant(kAnaId, kTripId);
     insertParticipant(kLuisId, kTripId);
     insertParticipant(kOtherTripParticipantId, kOtherTripId);
-    return SqliteExpenseRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
+    return {std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName};
 }
 
 std::int64_t countExpenses() {

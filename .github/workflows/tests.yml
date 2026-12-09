@@ -40,7 +40,7 @@ jobs:
 
       - name: Check formatting
         if: matrix.preset == 'dev'
-        run: ./format.sh --check
+        run: ./scripts/format.sh --check
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON
@@ -66,6 +66,31 @@ jobs:
       - name: Show server log
         if: failure()
         run: cat server.log
+
+  clang-tidy:
+    name: clang-tidy
+    # macOS, like the dev machines, so CI and ./scripts/tidy.sh report the same findings
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up build tools
+        uses: ./.github/actions/setup
+        with:
+          formulas: drogon ninja
+
+      # The version is pinned: a newer clang-tidy brings new checks. Change it here and in scripts/tidy.sh together.
+      - name: Install clang-tidy
+        run: pipx install clang-tidy==22.1.8
+
+      # Only configure: clang-tidy needs compile_commands.json and the generated headers, not a build
+      - name: Configure
+        run: cmake --preset dev
+
+      - name: Run clang-tidy
+        run: ./scripts/tidy.sh
 
   coverage:
     name: Coverage

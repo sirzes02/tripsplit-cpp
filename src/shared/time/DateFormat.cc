@@ -20,6 +20,7 @@ std::optional<int> parseNumber(std::string_view text) {
 
     int value = 0;
     const char* end = text.data() + text.size();
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage): from_chars stops at end, no terminator needed
     const auto [ptr, error] = std::from_chars(text.data(), end, value);
 
     if (error != std::errc{} || ptr != end) {

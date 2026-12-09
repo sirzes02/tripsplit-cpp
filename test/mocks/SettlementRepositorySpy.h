@@ -46,7 +46,7 @@ public:
         co_return recordRemove(tripId, settlementId, expectedVersion);
     }
 
-private:
+protected:
     Settlement makeEntity(const TripId& tripId, NewSettlement newSettlement) const override {
         return Settlement{
             .id = stubbedId,

@@ -24,7 +24,7 @@
 
 ## C++ style
 
-- Coroutines take parameters by value, never by reference (they may outlive the caller's objects).
+- Coroutines take parameters by value, never by reference (they may outlive the caller's objects). A function that only prepares arguments and returns another coroutine's `Task` is not a coroutine itself (no `co_await`): it may take `const&`, since nothing it receives is kept in the `Task`.
 - Line endings are LF everywhere (`.gitattributes`); new binary file types get a `binary` rule there.
 - `.editorconfig` defines encoding, line endings and indentation for non-C++ files (4 spaces, 2 in YAML).
 - `.clang-format` is the source of truth: 4-space indentation, 120 columns. Code must compile without warnings with `TRIPSPLIT_WARNING_FLAGS` (`CMakeLists.txt`: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wnon-virtual-dtor -Wold-style-cast ...`). Fix warnings with explicit `static_cast`s and the right types; never silence them with pragmas or by removing flags.
@@ -85,8 +85,9 @@
 - Test files are found by a glob at configure time: after adding one, run `cmake --preset dev` again or `ctest` will not list its tests.
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
-- Format: `./format.sh` · Check only (CI): `./format.sh --check`.
-- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. CI installs its Homebrew formulas through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
+- Format: `./scripts/format.sh` · Check only (CI): `./scripts/format.sh --check`.
+- Static analysis: `./scripts/tidy.sh` (clang-tidy 22, `.clang-tidy`); CI fails on any finding. Fix the code; disable a check only in `.clang-tidy` with its reason, and silence a single line only with `// NOLINTNEXTLINE(check-name): reason`.
+- CI builds with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`, and a second job with the `sanitize` preset (ASan + UBSan) runs the unit and API tests. A `clang-tidy` job runs `./scripts/tidy.sh`. CI installs its Homebrew formulas through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).
 
 ## Token usage
 

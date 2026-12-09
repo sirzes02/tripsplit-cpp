@@ -44,7 +44,7 @@ SqliteParticipantRepository makeRepository(std::shared_ptr<FixedClock> clock = s
     clearTable("trips");
     insertTrip(kTripId);
     insertTrip(kOtherTripId);
-    return SqliteParticipantRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
+    return {std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName};
 }
 
 NewParticipant makeChanges() {

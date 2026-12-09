@@ -20,12 +20,12 @@ using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
 using tripsplit::testsupport::kTestDbClientName;
 
-const std::chrono::sys_seconds kNow = std::chrono::sys_days{std::chrono::year{2027} / 1 / 1};
+constexpr std::chrono::sys_seconds kNow = std::chrono::sys_days{std::chrono::year{2027} / 1 / 1};
 constexpr std::chrono::hours kRetention{24};
 
 SqliteIdempotencyStore makeStore(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
     clearTable("idempotency_keys");
-    return SqliteIdempotencyStore(std::move(clock), kRetention, kTestDbClientName);
+    return {std::move(clock), kRetention, kTestDbClientName};
 }
 
 StoredResponse makeResponse() {

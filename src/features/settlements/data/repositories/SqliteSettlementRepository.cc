@@ -37,9 +37,8 @@ constexpr auto kEntityName = "settlement";
 // Both must be participants of this trip.
 drogon::Task<> requireParticipantsOfTrip(drogon::orm::DbClientPtr client, std::string tripId,
                                          const std::string& fromParticipantId, const std::string& toParticipantId) {
-    co_await shared::requireParticipantsOfTrip(
-        std::move(client), std::move(tripId), {fromParticipantId, toParticipantId},
-        "fromParticipantId and toParticipantId must be participants of the trip");
+    return shared::requireParticipantsOfTrip(std::move(client), std::move(tripId), {fromParticipantId, toParticipantId},
+                                             "fromParticipantId and toParticipantId must be participants of the trip");
 }
 
 } // namespace

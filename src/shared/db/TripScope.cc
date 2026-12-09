@@ -50,7 +50,7 @@ drogon::Task<> requireParticipantsOfTrip(drogon::orm::DbClientPtr client, std::s
         tripId, toJsonArray(participantIds));
 
     if (result[0]["found"].as<std::int64_t>() != static_cast<std::int64_t>(participantIds.size())) {
-        throw ValidationError(std::move(message));
+        throw ValidationError(message);
     }
 }
 

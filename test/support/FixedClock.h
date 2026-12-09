@@ -7,7 +7,7 @@
 namespace tripsplit::testsupport {
 
 // 2027-01-01T09:30:00Z: the time the repository tests start their FixedClock at.
-inline const std::chrono::sys_seconds kNow =
+inline constexpr std::chrono::sys_seconds kNow =
     std::chrono::sys_days{std::chrono::year{2027} / 1 / 1} + std::chrono::hours{9} + std::chrono::minutes{30};
 
 // A clock that returns a set time and only moves when the test says so.

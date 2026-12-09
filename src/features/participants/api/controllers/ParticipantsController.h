@@ -24,16 +24,18 @@ public:
                   drogon::Delete);
     METHOD_LIST_END
 
-    drogon::Task<drogon::HttpResponsePtr> list(drogon::HttpRequestPtr request, std::string tripId);
-    drogon::Task<drogon::HttpResponsePtr> create(drogon::HttpRequestPtr request, std::string tripId);
+    drogon::Task<drogon::HttpResponsePtr> list(drogon::HttpRequestPtr request, std::string tripId) const;
+    drogon::Task<drogon::HttpResponsePtr> create(drogon::HttpRequestPtr request, std::string tripId) const;
     drogon::Task<drogon::HttpResponsePtr> get(drogon::HttpRequestPtr request, std::string tripId,
-                                              std::string participantId);
+                                              std::string participantId) const;
     drogon::Task<drogon::HttpResponsePtr> update(drogon::HttpRequestPtr request, std::string tripId,
-                                                 std::string participantId);
+                                                 std::string participantId) const;
     drogon::Task<drogon::HttpResponsePtr> remove(drogon::HttpRequestPtr request, std::string tripId,
-                                                 std::string participantId);
+                                                 std::string participantId) const;
 
 private:
+    drogon::Task<drogon::HttpResponsePtr> createFromBody(drogon::HttpRequestPtr request, std::string tripId) const;
+
     ParticipantUseCases useCases_;
     std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
 };

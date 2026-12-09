@@ -121,7 +121,7 @@ std::vector<std::filesystem::path> migrationFiles(const std::filesystem::path& d
 }
 
 std::string readFile(const std::filesystem::path& path) {
-    std::ifstream file(path);
+    const std::ifstream file(path);
 
     if (!file) {
         throw std::runtime_error("cannot read " + path.string());

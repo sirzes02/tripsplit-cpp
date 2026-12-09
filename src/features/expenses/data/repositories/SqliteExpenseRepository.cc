@@ -66,7 +66,7 @@ drogon::Task<> requireParticipantsOfTrip(drogon::orm::DbClientPtr client, std::s
         participantIds.insert(share.participantId);
     }
 
-    co_await shared::requireParticipantsOfTrip(
+    return shared::requireParticipantsOfTrip(
         std::move(client), std::move(tripId), std::move(participantIds),
         "paidByParticipantId and every participantId of shares must be participants of the trip");
 }

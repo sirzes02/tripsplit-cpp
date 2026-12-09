@@ -32,11 +32,34 @@ Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `b
 You can also format the whole project at any time:
 
 ```sh
-./format.sh
+./scripts/format.sh
 ```
 
-CI runs `./format.sh --check`, which fails if any file is not formatted. Run it locally before pushing if you skipped
+CI runs `./scripts/format.sh --check`, which fails if any file is not formatted. Run it locally before pushing if you skipped
 the hook.
+
+### Static analysis
+
+`clang-tidy` checks the project's own code with the rules in `.clang-tidy` (`test/.clang-tidy` relaxes three of them
+that clash with the Drogon test macros). Every finding is an error, and CI fails on any. It is installed with pip, a
+small package that does not touch Homebrew or Xcode, at the version CI uses:
+
+```sh
+pip3 install --user clang-tidy==22.1.8
+```
+
+Then, after `cmake --preset dev` (it reads `build/dev/compile_commands.json`):
+
+```sh
+./scripts/tidy.sh                                  # every file
+./scripts/tidy.sh src/shared/db/TripScope.cc       # only some files
+```
+
+clangd shows the same findings in the editor as you type (`.clangd` turns on the checks it skips by default). Its
+clang-tidy comes with clangd (Xcode's is version 21), so a check new in 22 may only show up in `./scripts/tidy.sh` and CI.
+
+A finding is fixed in the code. When a check is wrong for this project, it is disabled in `.clang-tidy` with the reason
+next to it; a single line that has to stay as it is gets `// NOLINTNEXTLINE(check-name): reason`.
 
 For live warnings in VS Code, use the clangd extension with the Microsoft C/C++ IntelliSense engine disabled. VS Code
 suggests the right extensions when you open the folder (`.vscode/extensions.json`); clangd reads the `compile_commands.json`
@@ -48,8 +71,9 @@ YAML). VS Code needs the EditorConfig extension (recommended); CLion and most ot
 ## Requirements
 
 - C++20 compiler (Apple Clang or Clang)
-- Drogon 1.9.14, CMake 3.20 or later, Ninja
+- Drogon 1.9.14, CMake 3.25 or later, Ninja
 - clang-format 23. Formatting output changes between major versions; keep local and CI versions in sync.
+- clang-tidy 22.1.8 for static analysis (see [Static analysis](#static-analysis))
 
 ## Building and running
 
@@ -455,7 +479,7 @@ winget install Orange-OpenSource.Hurl
 ```
 
 The `hurl` commands above work the same in PowerShell, since Hurl expands `--glob` itself. The shell snippets in this
-README (`format.sh`, git hooks) need WSL or Git Bash.
+README (`scripts/*.sh`, git hooks) need WSL or Git Bash.
 
 `.gitattributes` makes Git check out every text file with LF line endings, also on Windows, so scripts and hooks do
 not break with CRLF. Keep your editor on LF (`.editorconfig` already asks for it).

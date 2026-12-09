@@ -32,7 +32,7 @@ struct Sut {
 Sut makeSut() {
     auto repository = std::make_shared<SettlementRepositorySpy>();
 
-    return Sut{repository, CreateSettlementUseCase(repository)};
+    return Sut{.repository = repository, .useCase = CreateSettlementUseCase(repository)};
 }
 
 } // namespace

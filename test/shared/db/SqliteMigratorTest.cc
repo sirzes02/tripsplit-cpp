@@ -25,12 +25,14 @@ struct TempWorkspace {
 
     TempWorkspace(const TempWorkspace&) = delete;
     TempWorkspace& operator=(const TempWorkspace&) = delete;
+    TempWorkspace(TempWorkspace&&) = delete;
+    TempWorkspace& operator=(TempWorkspace&&) = delete;
 
     void addFile(const std::string& fileName, const std::string& content) const {
         std::ofstream(migrationsDirectory / fileName) << content;
     }
 
-    [[nodiscard]] SqliteMigrator migrator() const { return SqliteMigrator(databasePath, migrationsDirectory); }
+    [[nodiscard]] SqliteMigrator migrator() const { return {databasePath, migrationsDirectory}; }
 };
 
 } // namespace

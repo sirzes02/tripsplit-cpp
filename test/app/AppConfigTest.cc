@@ -33,6 +33,8 @@ struct TempConfigFile {
 
     TempConfigFile(const TempConfigFile&) = delete;
     TempConfigFile& operator=(const TempConfigFile&) = delete;
+    TempConfigFile(TempConfigFile&&) = delete;
+    TempConfigFile& operator=(TempConfigFile&&) = delete;
 };
 
 constexpr Json::ArrayIndex kFirst = 0;

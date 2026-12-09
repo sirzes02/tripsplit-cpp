@@ -22,7 +22,7 @@ struct Sut {
 Sut makeSut() {
     auto databaseCheck = std::make_shared<DatabaseCheckSpy>();
 
-    return Sut{databaseCheck, CheckReadinessUseCase(databaseCheck)};
+    return Sut{.databaseCheck = databaseCheck, .useCase = CheckReadinessUseCase(databaseCheck)};
 }
 
 } // namespace

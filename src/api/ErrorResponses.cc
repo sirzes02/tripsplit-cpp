@@ -28,20 +28,20 @@ Json::Value makeErrorBody(const std::string& code, const std::string& message) {
 ErrorDescription describe(drogon::HttpStatusCode status) {
     switch (status) {
     case drogon::k404NotFound:
-        return {"not_found", "route not found"};
+        return {.code = "not_found", .message = "route not found"};
     case drogon::k405MethodNotAllowed:
-        return {"method_not_allowed", "method not allowed for this route"};
+        return {.code = "method_not_allowed", .message = "method not allowed for this route"};
     case drogon::k413RequestEntityTooLarge:
-        return {"payload_too_large", "request body is too large"};
+        return {.code = "payload_too_large", .message = "request body is too large"};
     default:
         break;
     }
 
     if (static_cast<int>(status) >= 500) {
-        return {"internal_error", "something went wrong"};
+        return {.code = "internal_error", .message = "something went wrong"};
     }
 
-    return {"bad_request", "the request could not be processed"};
+    return {.code = "bad_request", .message = "the request could not be processed"};
 }
 
 } // namespace
@@ -73,10 +73,10 @@ void applyStandardErrorBody(const drogon::HttpResponsePtr& response) {
 void registerErrorResponses() {
     // Unknown routes get a fresh response per request (a custom 404 page would be one shared object, so per-request
     // headers such as X-Request-Id could not be added to it safely).
-    drogon::app().setDefaultHandler(
-        [](const drogon::HttpRequestPtr& /*request*/, std::function<void(const drogon::HttpResponsePtr&)>&& callback) {
-            callback(makeErrorResponse(drogon::k404NotFound));
-        });
+    drogon::app().setDefaultHandler([](const drogon::HttpRequestPtr& /*request*/,
+                                       const std::function<void(const drogon::HttpResponsePtr&)>& callback) {
+        callback(makeErrorResponse(drogon::k404NotFound));
+    });
 
     // Any other error response that is not JSON yet (405, ...) gets the standard body.
     drogon::app().registerPreSendingAdvice(

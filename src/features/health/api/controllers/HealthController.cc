@@ -12,6 +12,7 @@ namespace tripsplit::health {
 HealthController::HealthController(std::shared_ptr<CheckReadinessUseCase> checkReadiness)
     : checkReadiness_(std::move(checkReadiness)) {}
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static): Drogon routes call member functions
 drogon::Task<drogon::HttpResponsePtr> HealthController::live(drogon::HttpRequestPtr /*request*/) {
     Json::Value body;
     body["status"] = "ok";

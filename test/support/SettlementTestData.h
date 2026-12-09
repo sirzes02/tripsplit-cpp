@@ -14,7 +14,7 @@ inline constexpr auto kAnaId = "participant-ana";
 inline constexpr auto kLuisId = "participant-luis";
 
 // 2027-01-12T18:00:00Z
-inline const std::chrono::sys_seconds kPaidAt =
+inline constexpr std::chrono::sys_seconds kPaidAt =
     std::chrono::sys_days{std::chrono::year{2027} / 1 / 12} + std::chrono::hours{18};
 
 // Luis paid Ana 50.00 COP, as SettlementValidator leaves it

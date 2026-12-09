@@ -16,6 +16,7 @@ namespace tripsplit::shared {
 
 // Limits lookups, updates and deletes to the rows of the trip in the URL: a row of another trip is not found. Model is
 // the generated ORM class of the nested table, which has a trip_id column.
+// NOLINTNEXTLINE(performance-unnecessary-value-param): false positive, tripId is moved below
 template <typename Model> [[nodiscard]] ParentScope inTrip(std::string tripId) {
     return ParentScope{.column = Model::Cols::_trip_id, .value = std::move(tripId)};
 }

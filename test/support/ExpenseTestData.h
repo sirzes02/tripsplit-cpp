@@ -16,7 +16,7 @@ inline constexpr auto kAnaId = "participant-ana";
 inline constexpr auto kLuisId = "participant-luis";
 
 // 2027-01-11T20:00:00Z
-inline const std::chrono::sys_seconds kOccurredAt =
+inline constexpr std::chrono::sys_seconds kOccurredAt =
     std::chrono::sys_days{std::chrono::year{2027} / 1 / 11} + std::chrono::hours{20};
 
 inline ExpenseShare makeShare(std::string participantId, std::int64_t shareBasisPoints,

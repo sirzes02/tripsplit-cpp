@@ -40,7 +40,7 @@ public:
         co_return recordRemove(std::nullopt, tripId, expectedVersion);
     }
 
-private:
+protected:
     Trip makeEntity(const TripId& /*tripId*/, NewTrip newTrip) const override {
         return Trip{
             .id = stubbedId,

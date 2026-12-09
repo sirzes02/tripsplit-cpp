@@ -92,7 +92,7 @@ DROGON_TEST(RequestLogIsOneJsonLine) {
 }
 
 DROGON_TEST(RequestLogEscapesUnsafePaths) {
-    const RequestLogEntry entry{.path = "/a\"b\nc"};
+    const RequestLogEntry entry{.time = "", .requestId = "", .method = "GET", .path = "/a\"b\nc"};
     const auto line = formatRequestLog(entry);
 
     CHECK(line.find('\n') == std::string::npos);

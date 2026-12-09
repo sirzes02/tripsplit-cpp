@@ -1,9 +1,9 @@
 #!/bin/bash
 # Formats the project's C++ files with clang-format.
-#   ./format.sh           format the files in place
-#   ./format.sh --check   only report unformatted files and fail if there are any (used by CI)
+#   ./scripts/format.sh           format the files in place
+#   ./scripts/format.sh --check   only report unformatted files and fail if there are any (used by CI)
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 files() {
     git ls-files --cached --others --exclude-standard -- '*.cc' '*.h' ':!models/**'
@@ -20,4 +20,4 @@ echo "🎨 clang-format"
 files | xargs clang-format -i
 
 echo ""
-echo "✅ TripSplit API is okay."
+echo "✅ Files formatted."

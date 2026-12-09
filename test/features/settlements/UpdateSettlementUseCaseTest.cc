@@ -37,7 +37,7 @@ Sut makeSut() {
     auto repository = std::make_shared<SettlementRepositorySpy>();
     repository->stubbedItems = {makeSettlement("settlement-1")};
 
-    return Sut{repository, UpdateSettlementUseCase(repository)};
+    return Sut{.repository = repository, .useCase = UpdateSettlementUseCase(repository)};
 }
 
 // Ana paid Luis 30.00 USD, with no note

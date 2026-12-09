@@ -32,21 +32,26 @@ drogon::HttpRequestPtr makeRequest(const std::string& key, const std::string& bo
     return request;
 }
 
-// A handler that counts its calls and answers like POST /api/v1/trips (201, JSON, ETag)
+// Answers like POST /api/v1/trips (201, JSON, ETag) and counts the calls. A coroutine of its own: its parameters
+// live in its frame, which a coroutine lambda's captures would not.
+drogon::Task<drogon::HttpResponsePtr> respondCounting(std::shared_ptr<int> counter,
+                                                      drogon::HttpStatusCode responseStatus) {
+    ++*counter;
+    Json::Value body;
+    body["id"] = "trip-" + std::to_string(*counter);
+    auto response = drogon::HttpResponse::newHttpJsonResponse(body);
+    response->setStatusCode(responseStatus);
+    response->addHeader("ETag", "\"1\"");
+    co_return response;
+}
+
+// A handler that counts its calls
 struct CountingHandler {
     std::shared_ptr<int> calls = std::make_shared<int>(0);
     drogon::HttpStatusCode status = drogon::k201Created;
 
     IdempotentRequests::Handler handler() const {
-        return [counter = calls, responseStatus = status]() -> drogon::Task<drogon::HttpResponsePtr> {
-            ++*counter;
-            Json::Value body;
-            body["id"] = "trip-" + std::to_string(*counter);
-            auto response = drogon::HttpResponse::newHttpJsonResponse(body);
-            response->setStatusCode(responseStatus);
-            response->addHeader("ETag", "\"1\"");
-            co_return response;
-        };
+        return [counter = calls, responseStatus = status] { return respondCounting(counter, responseStatus); };
     }
 };
 

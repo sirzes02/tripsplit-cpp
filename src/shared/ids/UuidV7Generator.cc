@@ -24,7 +24,7 @@ std::uint64_t currentUnixMillis() {
 UuidV7Generator::UuidV7Generator() : random_(std::random_device{}()) {}
 
 std::string UuidV7Generator::newId() {
-    const std::lock_guard lock(mutex_);
+    const std::scoped_lock lock(mutex_);
     const auto now = currentUnixMillis();
 
     if (now > lastMillis_) {
@@ -44,7 +44,7 @@ std::string UuidV7Generator::format(std::uint64_t unixMillis, std::uint16_t coun
     std::array<std::uint8_t, 16> bytes{};
 
     for (std::size_t index = 0; index < 6; ++index) {
-        bytes[index] = static_cast<std::uint8_t>(unixMillis >> (40 - 8 * index)); // big-endian
+        bytes[index] = static_cast<std::uint8_t>(unixMillis >> (40 - (8 * index))); // big-endian
     }
 
     bytes[6] = static_cast<std::uint8_t>(0x70 | ((counter >> 8) & 0x0F)); // version 7

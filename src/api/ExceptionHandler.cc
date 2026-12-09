@@ -37,7 +37,7 @@ std::optional<drogon::HttpStatusCode> statusFor(std::string_view code) {
 } // namespace
 
 void handleException(const std::exception& exception, const drogon::HttpRequestPtr& request,
-                     std::function<void(const drogon::HttpResponsePtr&)>&& callback) {
+                     const std::function<void(const drogon::HttpResponsePtr&)>& callback) {
     if (const auto* error = dynamic_cast<const shared::DomainError*>(&exception)) {
         if (const auto status = statusFor(error->code())) {
             callback(makeErrorResponse(*status, error->code(), error->what()));

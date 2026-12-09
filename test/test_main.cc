@@ -1,7 +1,9 @@
 #define DROGON_TEST_MAIN
 #include <chrono>
+#include <exception>
 #include <filesystem>
 #include <future>
+#include <iostream>
 #include <string>
 #include <thread>
 
@@ -13,7 +15,9 @@
 #include "shared/db/SqlitePragmas.h"
 #include "support/TestDatabase.h"
 
-int main(int argc, char** argv) {
+namespace {
+
+int runTests(int argc, char** argv) {
     using namespace drogon;
 
     // Integration tests run against a real SQLite file with the real migrations. Drogon only accepts new DB clients
@@ -42,7 +46,7 @@ int main(int argc, char** argv) {
 
     // The future is only satisfied after the event loop started
     f1.get();
-    int status = test::run(argc, argv);
+    const int status = test::run(argc, argv);
 
     // Ask the event loop to shutdown and wait
     app().getLoop()->queueInLoop([]() { app().quit(); });
@@ -53,4 +57,19 @@ int main(int argc, char** argv) {
         std::filesystem::remove(databasePath.string() + suffix);
     }
     return status;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    // A failure while setting up the test database is reported instead of ending in std::terminate with no message
+    try {
+        return runTests(argc, argv);
+    } catch (const std::exception& error) {
+        std::cerr << "Tests could not start: " << error.what() << '\n';
+    } catch (...) {
+        std::cerr << "Tests could not start: unknown error\n";
+    }
+
+    return 1;
 }

@@ -10,8 +10,8 @@
 
 namespace tripsplit::settlements {
 
-CreateSettlementUseCase::CreateSettlementUseCase(std::shared_ptr<SettlementRepository> respository)
-    : repository_(std::move(respository)) {}
+CreateSettlementUseCase::CreateSettlementUseCase(std::shared_ptr<SettlementRepository> repository)
+    : repository_(std::move(repository)) {}
 
 drogon::Task<Settlement> CreateSettlementUseCase::execute(std::string tripId, NewSettlement newSettlement) const {
     NewSettlement settlement = SettlementValidator::validate(std::move(newSettlement));

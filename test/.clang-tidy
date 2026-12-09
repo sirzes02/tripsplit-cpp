@@ -1,0 +1,10 @@
+---
+# Tests: the project's checks, minus the ones the Drogon test macros (CHECK, REQUIRE, DROGON_TEST) trip by design.
+InheritParentConfig: true
+Checks: >
+  -bugprone-chained-comparison,
+  -bugprone-unchecked-optional-access,
+  -readability-function-cognitive-complexity
+# bugprone-chained-comparison: CHECK(a == b) expands to a chained comparison to print both sides on failure.
+# bugprone-unchecked-optional-access: the check cannot see that REQUIRE(x.has_value()) stops the test.
+# readability-function-cognitive-complexity: every CHECK expands to branches, so a plain test reads as complex.

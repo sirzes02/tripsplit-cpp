@@ -37,7 +37,7 @@ Sut makeSut() {
     repository->stubbedItems = {makeParticipant("participant-1", "ana@example.com"),
                                 makeParticipant("participant-2", "luis@example.com")};
 
-    return Sut{repository, UpdateParticipantUseCase(repository)};
+    return Sut{.repository = repository, .useCase = UpdateParticipantUseCase(repository)};
 }
 
 } // namespace

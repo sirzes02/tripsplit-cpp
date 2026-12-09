@@ -49,7 +49,7 @@ public:
         co_return recordRemove(tripId, participantId, expectedVersion);
     }
 
-private:
+protected:
     Participant makeEntity(const TripId& tripId, NewParticipant newParticipant) const override {
         return Participant{
             .id = stubbedId,

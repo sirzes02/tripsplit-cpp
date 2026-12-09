@@ -1,4 +1,5 @@
 #include <exception>
+#include <iostream>
 #include <memory>
 
 #include <drogon/drogon.h>
@@ -21,9 +22,7 @@ namespace {
 constexpr auto kConfigPath = "config.json";
 constexpr auto kMigrationsDirectory = "db/migrations";
 
-} // namespace
-
-int main() {
+int runServer() {
     try {
         const auto config = tripsplit::app::AppConfig::load(kConfigPath);
         drogon::app().loadConfigJson(config.drogonConfig());
@@ -56,4 +55,20 @@ int main() {
 
     drogon::app().run();
     return 0;
+}
+
+} // namespace
+
+int main() {
+    // Anything that escapes runServer (setting up controllers, the event loop) is reported instead of ending in
+    // std::terminate with no message. std::cerr, not LOG_FATAL: the logger itself may be what failed.
+    try {
+        return runServer();
+    } catch (const std::exception& error) {
+        std::cerr << "Server failed: " << error.what() << '\n';
+    } catch (...) {
+        std::cerr << "Server failed with an unknown error\n";
+    }
+
+    return 1;
 }

@@ -55,7 +55,7 @@ Json::Value readJsonFile(const std::filesystem::path& path) {
         throw std::runtime_error("cannot read " + path.string());
     }
 
-    Json::CharReaderBuilder builder;
+    const Json::CharReaderBuilder builder;
     Json::Value root;
     std::string errors;
 

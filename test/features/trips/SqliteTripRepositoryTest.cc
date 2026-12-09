@@ -35,7 +35,7 @@ using tripsplit::trips::testdata::makeNewTrip;
 
 SqliteTripRepository makeRepository(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
     clearTable("trips");
-    return SqliteTripRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
+    return {std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName};
 }
 
 NewTrip makeChanges() {
@@ -154,7 +154,8 @@ DROGON_TEST(SqliteTripRepositoryFindPageWalksAllPagesWithoutGapsOrRepeats) {
     std::optional<Cursor> cursor;
     int pages = 0;
 
-    do {
+    // Follows nextCursor until the last page (at most 10 pages, so a cursor that never ends cannot hang the test)
+    while (pages < 10) {
         const auto page = drogon::sync_wait(repository.findPage(2, cursor));
 
         for (const auto& trip : page.items) {
@@ -163,7 +164,11 @@ DROGON_TEST(SqliteTripRepositoryFindPageWalksAllPagesWithoutGapsOrRepeats) {
 
         cursor = page.nextCursor;
         ++pages;
-    } while (cursor && pages < 10);
+
+        if (!cursor) {
+            break;
+        }
+    }
 
     const std::vector<std::string> expected{"trip-5", "trip-4", "trip-3", "trip-2", "trip-1"};
     CHECK(seen == expected);

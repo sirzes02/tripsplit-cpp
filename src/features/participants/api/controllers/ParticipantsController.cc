@@ -20,7 +20,8 @@ ParticipantsController::ParticipantsController(ParticipantUseCases useCases,
                                                std::shared_ptr<api::IdempotentRequests> idempotentRequests)
     : useCases_(std::move(useCases)), idempotentRequests_(std::move(idempotentRequests)) {}
 
-drogon::Task<drogon::HttpResponsePtr> ParticipantsController::list(drogon::HttpRequestPtr request, std::string tripId) {
+drogon::Task<drogon::HttpResponsePtr> ParticipantsController::list(drogon::HttpRequestPtr request,
+                                                                   std::string tripId) const {
     const auto page = co_await useCases_.list.execute(std::move(tripId), api::PageQuery::fromRequest(request));
     const auto body = api::PageJson::toJson(
         page, "participants", [](const Participant& participant) { return ParticipantDto::toJson(participant); });
@@ -29,25 +30,29 @@ drogon::Task<drogon::HttpResponsePtr> ParticipantsController::list(drogon::HttpR
 }
 
 drogon::Task<drogon::HttpResponsePtr> ParticipantsController::create(drogon::HttpRequestPtr request,
-                                                                     std::string tripId) {
+                                                                     std::string tripId) const {
     // With an Idempotency-Key, a retry returns the participant created the first time instead of a duplicate or a 409
     co_return co_await idempotentRequests_->handle(
-        request, [this, request, tripId = std::move(tripId)]() -> drogon::Task<drogon::HttpResponsePtr> {
-            const Participant participant =
-                co_await useCases_.create.execute(tripId, ParticipantDto::fromJson(api::requireJsonBody(request)));
-            co_return api::makeVersionedResponse(ParticipantDto::toJson(participant), participant.version,
-                                                 drogon::k201Created);
-        });
+        request, [this, request, tripId = std::move(tripId)] { return createFromBody(request, tripId); });
+}
+
+// A coroutine of its own rather than a coroutine lambda: its parameters are copied into its frame, so nothing it uses
+// can go away while it waits.
+drogon::Task<drogon::HttpResponsePtr> ParticipantsController::createFromBody(drogon::HttpRequestPtr request,
+                                                                             std::string tripId) const {
+    const Participant participant =
+        co_await useCases_.create.execute(std::move(tripId), ParticipantDto::fromJson(api::requireJsonBody(request)));
+    co_return api::makeVersionedResponse(ParticipantDto::toJson(participant), participant.version, drogon::k201Created);
 }
 
 drogon::Task<drogon::HttpResponsePtr> ParticipantsController::get(drogon::HttpRequestPtr /*request*/,
-                                                                  std::string tripId, std::string participantId) {
+                                                                  std::string tripId, std::string participantId) const {
     const Participant participant = co_await useCases_.get.execute(std::move(tripId), std::move(participantId));
     co_return api::makeVersionedResponse(ParticipantDto::toJson(participant), participant.version);
 }
 
 drogon::Task<drogon::HttpResponsePtr> ParticipantsController::update(drogon::HttpRequestPtr request, std::string tripId,
-                                                                     std::string participantId) {
+                                                                     std::string participantId) const {
     const auto expectedVersion = api::ETag::expectedVersion(request);
     const Participant participant =
         co_await useCases_.update.execute(std::move(tripId), std::move(participantId),
@@ -57,7 +62,7 @@ drogon::Task<drogon::HttpResponsePtr> ParticipantsController::update(drogon::Htt
 }
 
 drogon::Task<drogon::HttpResponsePtr> ParticipantsController::remove(drogon::HttpRequestPtr request, std::string tripId,
-                                                                     std::string participantId) {
+                                                                     std::string participantId) const {
     co_await useCases_.remove.execute(std::move(tripId), std::move(participantId), api::ETag::expectedVersion(request));
     co_return api::makeNoContentResponse();
 }

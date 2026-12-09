@@ -56,7 +56,7 @@ SqliteSettlementRepository makeRepository(std::shared_ptr<FixedClock> clock = st
     insertParticipant(kLuisId, kTripId);
     insertParticipant(kOtherTripParticipantId, kOtherTripId);
     insertParticipant(kOtherTripSecondParticipantId, kOtherTripId);
-    return SqliteSettlementRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
+    return {std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName};
 }
 
 std::int64_t countSettlements() {

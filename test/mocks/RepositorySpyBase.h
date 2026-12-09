@@ -35,7 +35,7 @@ public:
 
     // Stubbed Data
     std::string stubbedId;                          // the id create gives the new entity
-    std::chrono::sys_seconds stubbedCreatedAt{};    // createdAt and updatedAt of the new entity
+    std::chrono::sys_seconds stubbedCreatedAt;      // createdAt and updatedAt of the new entity
     std::set<std::string> stubbedTripIds{"trip-1"}; // the trips that exist (nested resources only)
     std::vector<Entity> stubbedItems;               // the stored rows findById, update and remove work on
     shared::Page<Entity> stubbedPage;               // what findPage returns
@@ -75,7 +75,7 @@ protected:
     virtual void checkWrite(const TripId& /*tripId*/, const NewEntity& /*entity*/,
                             const std::optional<std::string>& /*exceptId*/) const {}
 
-    Entity recordCreate(TripId tripId, NewEntity newEntity) {
+    Entity recordCreate(const TripId& tripId, NewEntity newEntity) {
         ++createCallCount;
         lastCreateTripId = tripId;
         lastCreated = newEntity;
@@ -161,7 +161,7 @@ protected:
 private:
     void throwIfInjected() const {
         if (errorToThrow) {
-            throw *errorToThrow;
+            throw std::runtime_error(errorToThrow->what());
         }
     }
 
@@ -178,7 +178,7 @@ private:
     }
 
     // A stored row with this id; for a nested resource, only within the trip
-    typename std::vector<Entity>::iterator find(const TripId& tripId, const std::string& id) {
+    std::vector<Entity>::iterator find(const TripId& tripId, const std::string& id) {
         return std::ranges::find_if(stubbedItems, [&](const Entity& entity) {
             if constexpr (requires { entity.tripId; }) {
                 if (tripId && entity.tripId != *tripId) {
