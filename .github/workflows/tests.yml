@@ -15,6 +15,9 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: macos-latest
+    env:
+      # libdrogon from Homebrew is not built with ASan: vectors shared with it give false container-overflow reports
+      ASAN_OPTIONS: detect_container_overflow=0
 
     strategy:
       fail-fast: false # a sanitizer failure should not cancel the normal build, and vice versa

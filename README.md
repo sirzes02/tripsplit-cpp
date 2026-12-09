@@ -107,6 +107,10 @@ cmake --build --preset sanitize
 ctest --preset sanitize
 ```
 
+`ctest --preset sanitize` sets `ASAN_OPTIONS=detect_container_overflow=0`: Drogon from Homebrew is not built with
+ASan, and a `std::vector` filled partly by our code and partly by `libdrogon` looks like an overflow to ASan when it is
+not. Set it too when running `./build/sanitize/tripsplit` or the test binary by hand.
+
 CI runs two jobs in parallel: the normal build (formatting check, unit tests, API tests) and the same tests with the
 sanitizers on.
 
