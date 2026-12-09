@@ -37,12 +37,12 @@ Sut makeSut() {
 
 DROGON_TEST(DeleteTripRemovesExistingTrip) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     CHECK_NOTHROW(drogon::sync_wait(sut.useCase.execute("trip-1", std::nullopt)));
     CHECK(sut.repository->removeCallCount == 1);
-    CHECK(sut.repository->lastRemovedTripId == "trip-1");
-    CHECK(sut.repository->stubbedTrips.empty());
+    CHECK(sut.repository->lastRemovedId == "trip-1");
+    CHECK(sut.repository->stubbedItems.empty());
 }
 
 DROGON_TEST(DeleteTripThrowsNotFoundWhenTripDoesNotExist) {
@@ -53,17 +53,17 @@ DROGON_TEST(DeleteTripThrowsNotFoundWhenTripDoesNotExist) {
 
 DROGON_TEST(DeleteTripPassesExpectedVersionToRepository) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     CHECK_NOTHROW(drogon::sync_wait(sut.useCase.execute("trip-1", 1)));
     CHECK(sut.repository->lastRemoveExpectedVersion == 1);
-    CHECK(sut.repository->stubbedTrips.empty());
+    CHECK(sut.repository->stubbedItems.empty());
 }
 
 DROGON_TEST(DeleteTripPropagatesVersionConflict) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute("trip-1", 5)), VersionConflictError);
-    CHECK(sut.repository->stubbedTrips.size() == 1);
+    CHECK(sut.repository->stubbedItems.size() == 1);
 }

@@ -34,8 +34,8 @@ struct Sut {
 
 Sut makeSut() {
     auto repository = std::make_shared<ParticipantRepositorySpy>();
-    repository->stubbedParticipants = {makeParticipant("participant-1", "ana@example.com"),
-                                       makeParticipant("participant-2", "luis@example.com")};
+    repository->stubbedItems = {makeParticipant("participant-1", "ana@example.com"),
+                                makeParticipant("participant-2", "luis@example.com")};
 
     return Sut{repository, UpdateParticipantUseCase(repository)};
 }

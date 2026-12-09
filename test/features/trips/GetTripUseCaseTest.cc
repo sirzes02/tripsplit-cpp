@@ -34,18 +34,18 @@ Sut makeSut() {
 
 DROGON_TEST(GetTripReturnsMatchingTrip) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1"), makeTrip("trip-2")};
+    sut.repository->stubbedItems = {makeTrip("trip-1"), makeTrip("trip-2")};
 
     const auto trip = drogon::sync_wait(sut.useCase.execute("trip-2"));
 
     CHECK(trip.id == "trip-2");
     CHECK(sut.repository->findByIdCallCount == 1);
-    CHECK(sut.repository->lastFoundTripId == "trip-2");
+    CHECK(sut.repository->lastFoundId == "trip-2");
 }
 
 DROGON_TEST(GetTripThrowsNotFoundWhenTripDoesNotExist) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute("missing")), NotFoundError);
 }

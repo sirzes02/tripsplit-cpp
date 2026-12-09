@@ -14,15 +14,13 @@
 #include <drogon/HttpAppFramework.h>
 
 #include "Expenses.h"
-#include "Trips.h"
 #include "features/expenses/data/mappers/ExpenseMapper.h"
 #include "features/expenses/domain/models/Expense.h"
 #include "features/expenses/domain/models/ExpenseShare.h"
 #include "features/expenses/domain/models/NewExpense.h"
 #include "shared/db/KeysetPage.h"
+#include "shared/db/TripScope.h"
 #include "shared/db/VersionedRows.h"
-#include "shared/errors/NotFoundError.h"
-#include "shared/errors/ValidationError.h"
 #include "shared/ids/IdGenerator.h"
 #include "shared/json/JsonText.h"
 #include "shared/pagination/Cursor.h"
@@ -41,20 +39,14 @@ namespace tripsplit::expenses {
 namespace {
 
 using Expenses = drogon_model::sqlite3::Expenses;
-using Trips = drogon_model::sqlite3::Trips;
 using SharesByExpenseId = std::map<std::string, std::vector<ExpenseShare>>;
 
 // Starts the messages of version conflicts: "expense was changed by someone else: ..."
 constexpr auto kEntityName = "expense";
 
-// Lookups, updates and deletes see only the expenses of the trip in the URL
-shared::ParentScope inTrip(std::string tripId) {
-    return shared::ParentScope{.column = Expenses::Cols::_trip_id, .value = std::move(tripId)};
-}
-
 // ["a","b"] for `IN (SELECT value FROM json_each(?))`: a list of any length in one bound parameter, no SQL built
 // from request values.
-template <typename Strings> std::string toJsonArray(const Strings& values) {
+std::string toJsonArray(const std::vector<std::string>& values) {
     Json::Value array(Json::arrayValue);
 
     for (const auto& value : values) {
@@ -64,30 +56,19 @@ template <typename Strings> std::string toJsonArray(const Strings& values) {
     return shared::toCompactJson(array);
 }
 
-drogon::Task<> requireTrip(drogon::orm::DbClientPtr client, std::string tripId) {
-    if (!co_await shared::existsByPrimaryKey<Trips>(std::move(client), std::move(tripId))) {
-        throw shared::NotFoundError("trip not found");
-    }
-}
-
-// The payer and everyone in the shares must be participants of this trip. The foreign keys only check that they exist
-// in some trip.
+// The payer and everyone in the shares must be participants of this trip.
 drogon::Task<> requireParticipantsOfTrip(drogon::orm::DbClientPtr client, std::string tripId,
-                                         std::string paidByParticipantId, std::vector<ExpenseShare> shares) {
-    std::set<std::string> participantIds{std::move(paidByParticipantId)};
+                                         const std::string& paidByParticipantId,
+                                         const std::vector<ExpenseShare>& shares) {
+    std::set<std::string> participantIds{paidByParticipantId};
 
-    for (auto& share : shares) {
-        participantIds.insert(std::move(share.participantId));
+    for (const auto& share : shares) {
+        participantIds.insert(share.participantId);
     }
 
-    const auto result = co_await client->execSqlCoro(
-        "SELECT COUNT(*) AS found FROM participants WHERE trip_id = ? AND id IN (SELECT value FROM json_each(?))",
-        tripId, toJsonArray(participantIds));
-
-    if (result[0]["found"].as<std::int64_t>() != static_cast<std::int64_t>(participantIds.size())) {
-        throw shared::ValidationError(
-            "paidByParticipantId and every participantId of shares must be participants of the trip");
-    }
+    co_await shared::requireParticipantsOfTrip(
+        std::move(client), std::move(tripId), std::move(participantIds),
+        "paidByParticipantId and every participantId of shares must be participants of the trip");
 }
 
 drogon::Task<> insertShares(drogon::orm::DbClientPtr client, std::string expenseId, std::vector<ExpenseShare> shares) {
@@ -139,7 +120,7 @@ drogon::Task<Expense> SqliteExpenseRepository::create(std::string tripId, NewExp
     const auto transaction = co_await dbClient()->newTransactionCoro();
 
     try {
-        co_await requireTrip(transaction, expense.tripId);
+        co_await shared::requireTrip(transaction, expense.tripId);
         co_await requireParticipantsOfTrip(transaction, expense.tripId, expense.paidByParticipantId, expense.shares);
 
         drogon::orm::CoroMapper<Expenses> mapper(transaction);
@@ -154,7 +135,7 @@ drogon::Task<Expense> SqliteExpenseRepository::create(std::string tripId, NewExp
 }
 
 drogon::Task<bool> SqliteExpenseRepository::tripExists(std::string tripId) {
-    co_return co_await shared::existsByPrimaryKey<Trips>(dbClient(), std::move(tripId));
+    co_return co_await shared::tripExists(dbClient(), std::move(tripId));
 }
 
 drogon::Task<shared::Page<Expense>> SqliteExpenseRepository::findPage(std::string tripId, std::size_t limit,
@@ -212,7 +193,7 @@ drogon::Task<std::optional<Expense>> SqliteExpenseRepository::update(std::string
 
     try {
         // Inside the transaction nothing changes between these checks and the writes
-        if (!co_await shared::existsByPrimaryKey<Expenses>(transaction, expenseId, inTrip(tripId))) {
+        if (!co_await shared::existsByPrimaryKey<Expenses>(transaction, expenseId, shared::inTrip<Expenses>(tripId))) {
             transaction->rollback();
             co_return std::nullopt;
         }
@@ -248,7 +229,7 @@ drogon::Task<bool> SqliteExpenseRepository::remove(std::string tripId, std::stri
                                                    std::optional<std::int64_t> expectedVersion) {
     // expense_shares go with it (ON DELETE CASCADE), in the same statement
     co_return co_await shared::deleteVersioned<Expenses>(dbClient(), std::move(expenseId), expectedVersion, kEntityName,
-                                                         inTrip(std::move(tripId)));
+                                                         shared::inTrip<Expenses>(std::move(tripId)));
 }
 
 // Resolved on each call: Drogon creates its DB clients inside app().run(), after the repository is built.

@@ -44,7 +44,7 @@ int main() {
     drogon::app().registerController(std::make_shared<tripsplit::participants::ParticipantsController>(
         dependencies.participantUseCases(), dependencies.idempotentRequests()));
 
-    drogon::app().registerController(std::make_shared<tripsplit::expenses::ExpenseController>(
+    drogon::app().registerController(std::make_shared<tripsplit::expenses::ExpensesController>(
         dependencies.expenseUseCases(), dependencies.idempotentRequests()));
 
     drogon::app().registerController(std::make_shared<tripsplit::settlements::SettlementsController>(

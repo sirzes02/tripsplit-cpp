@@ -41,7 +41,7 @@ Sut makeSut() {
 
 DROGON_TEST(UpdateTripReturnsUpdatedTrip) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
     auto changes = makeNewTrip();
     changes.name = "Santa Marta";
 
@@ -50,7 +50,7 @@ DROGON_TEST(UpdateTripReturnsUpdatedTrip) {
     CHECK(trip.id == "trip-1");
     CHECK(trip.name == "Santa Marta");
     CHECK(sut.repository->updateCallCount == 1);
-    CHECK(sut.repository->lastUpdatedTripId == "trip-1");
+    CHECK(sut.repository->lastUpdatedId == "trip-1");
 }
 
 DROGON_TEST(UpdateTripThrowsNotFoundWhenTripDoesNotExist) {
@@ -61,7 +61,7 @@ DROGON_TEST(UpdateTripThrowsNotFoundWhenTripDoesNotExist) {
 
 DROGON_TEST(UpdateTripRejectsInvalidChangesBeforeCallingRepository) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
     auto changes = makeNewTrip();
     changes.endDate = date(2027, 1, 5);
 
@@ -71,7 +71,7 @@ DROGON_TEST(UpdateTripRejectsInvalidChangesBeforeCallingRepository) {
 
 DROGON_TEST(UpdateTripPassesExpectedVersionToRepository) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     const auto trip = drogon::sync_wait(sut.useCase.execute("trip-1", makeNewTrip(), 1));
 
@@ -81,8 +81,8 @@ DROGON_TEST(UpdateTripPassesExpectedVersionToRepository) {
 
 DROGON_TEST(UpdateTripPropagatesVersionConflict) {
     auto sut = makeSut();
-    sut.repository->stubbedTrips = {makeTrip("trip-1")};
+    sut.repository->stubbedItems = {makeTrip("trip-1")};
 
     CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute("trip-1", makeNewTrip(), 5)), VersionConflictError);
-    CHECK(sut.repository->stubbedTrips.front().version == 1);
+    CHECK(sut.repository->stubbedItems.front().version == 1);
 }

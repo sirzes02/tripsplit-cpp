@@ -21,14 +21,14 @@ using tripsplit::shared::NotFoundError;
 
 DROGON_TEST(GetSettlementReturnsStoredSettlement) {
     auto repository = std::make_shared<SettlementRepositorySpy>();
-    repository->stubbedSettlements = {makeSettlement("settlement-1")};
+    repository->stubbedItems = {makeSettlement("settlement-1")};
     const GetSettlementUseCase useCase(repository);
 
     const auto settlement = drogon::sync_wait(useCase.execute(kTripId, "settlement-1"));
 
     CHECK(settlement.id == "settlement-1");
     CHECK(settlement.note == "Dinner");
-    CHECK(repository->lastFoundSettlementId == "settlement-1");
+    CHECK(repository->lastFoundId == "settlement-1");
 }
 
 DROGON_TEST(GetSettlementThrowsNotFoundForUnknownId) {
@@ -40,7 +40,7 @@ DROGON_TEST(GetSettlementThrowsNotFoundForUnknownId) {
 
 DROGON_TEST(GetSettlementThrowsNotFoundForSettlementOfAnotherTrip) {
     auto repository = std::make_shared<SettlementRepositorySpy>();
-    repository->stubbedSettlements = {makeSettlement("settlement-1", "trip-2")};
+    repository->stubbedItems = {makeSettlement("settlement-1", "trip-2")};
     const GetSettlementUseCase useCase(repository);
 
     CHECK_THROWS_AS(drogon::sync_wait(useCase.execute(kTripId, "settlement-1")), NotFoundError);

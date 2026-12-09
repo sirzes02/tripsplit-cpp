@@ -24,11 +24,11 @@ using tripsplit::shared::VersionConflictError;
 
 DROGON_TEST(DeleteExpenseRemovesStoredExpense) {
     auto repository = std::make_shared<ExpenseRepositorySpy>();
-    repository->stubbedExpenses = {makeExpense("expense-1")};
+    repository->stubbedItems = {makeExpense("expense-1")};
     const DeleteExpenseUseCase useCase(repository);
 
     CHECK_NOTHROW(drogon::sync_wait(useCase.execute(kTripId, "expense-1", 1)));
-    CHECK(repository->stubbedExpenses.empty());
+    CHECK(repository->stubbedItems.empty());
     CHECK(repository->lastRemoveExpectedVersion == 1);
 }
 
@@ -41,9 +41,9 @@ DROGON_TEST(DeleteExpenseThrowsNotFoundForUnknownId) {
 
 DROGON_TEST(DeleteExpensePropagatesVersionConflict) {
     auto repository = std::make_shared<ExpenseRepositorySpy>();
-    repository->stubbedExpenses = {makeExpense("expense-1")};
+    repository->stubbedItems = {makeExpense("expense-1")};
     const DeleteExpenseUseCase useCase(repository);
 
     CHECK_THROWS_AS(drogon::sync_wait(useCase.execute(kTripId, "expense-1", 3)), VersionConflictError);
-    CHECK(repository->stubbedExpenses.size() == 1);
+    CHECK(repository->stubbedItems.size() == 1);
 }

@@ -35,7 +35,7 @@ struct Sut {
 
 Sut makeSut() {
     auto repository = std::make_shared<ExpenseRepositorySpy>();
-    repository->stubbedExpenses = {makeExpense("expense-1")};
+    repository->stubbedItems = {makeExpense("expense-1")};
 
     return Sut{repository, UpdateExpenseUseCase(repository)};
 }

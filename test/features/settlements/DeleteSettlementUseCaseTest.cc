@@ -24,11 +24,11 @@ using tripsplit::shared::VersionConflictError;
 
 DROGON_TEST(DeleteSettlementRemovesStoredSettlement) {
     auto repository = std::make_shared<SettlementRepositorySpy>();
-    repository->stubbedSettlements = {makeSettlement("settlement-1")};
+    repository->stubbedItems = {makeSettlement("settlement-1")};
     const DeleteSettlementUseCase useCase(repository);
 
     CHECK_NOTHROW(drogon::sync_wait(useCase.execute(kTripId, "settlement-1", 1)));
-    CHECK(repository->stubbedSettlements.empty());
+    CHECK(repository->stubbedItems.empty());
     CHECK(repository->lastRemoveExpectedVersion == 1);
 }
 
@@ -41,9 +41,9 @@ DROGON_TEST(DeleteSettlementThrowsNotFoundForUnknownId) {
 
 DROGON_TEST(DeleteSettlementPropagatesVersionConflict) {
     auto repository = std::make_shared<SettlementRepositorySpy>();
-    repository->stubbedSettlements = {makeSettlement("settlement-1")};
+    repository->stubbedItems = {makeSettlement("settlement-1")};
     const DeleteSettlementUseCase useCase(repository);
 
     CHECK_THROWS_AS(drogon::sync_wait(useCase.execute(kTripId, "settlement-1", 3)), VersionConflictError);
-    CHECK(repository->stubbedSettlements.size() == 1);
+    CHECK(repository->stubbedItems.size() == 1);
 }

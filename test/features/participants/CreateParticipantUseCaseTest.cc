@@ -62,9 +62,9 @@ DROGON_TEST(CreateParticipantStoresTrimmedNameAndNormalizedEmail) {
 
     (void)drogon::sync_wait(sut.useCase.execute(kTripId, newParticipant));
 
-    REQUIRE(sut.repository->lastCreatedParticipant.has_value());
-    CHECK(sut.repository->lastCreatedParticipant->name == "Ana");
-    CHECK(sut.repository->lastCreatedParticipant->email == "ana.gomez@example.com");
+    REQUIRE(sut.repository->lastCreated.has_value());
+    CHECK(sut.repository->lastCreated->name == "Ana");
+    CHECK(sut.repository->lastCreated->email == "ana.gomez@example.com");
 }
 
 DROGON_TEST(CreateParticipantAcceptsMissingOrBlankEmail) {
@@ -116,7 +116,7 @@ DROGON_TEST(CreateParticipantPropagatesUnknownTrip) {
 
 DROGON_TEST(CreateParticipantPropagatesEmailConflict) {
     auto sut = makeSut();
-    sut.repository->stubbedParticipants = {makeParticipant("participant-9", "ana@example.com")};
+    sut.repository->stubbedItems = {makeParticipant("participant-9", "ana@example.com")};
 
     CHECK_THROWS_AS(drogon::sync_wait(sut.useCase.execute(kTripId, makeNewParticipant("ANA@example.com"))),
                     ConflictError);

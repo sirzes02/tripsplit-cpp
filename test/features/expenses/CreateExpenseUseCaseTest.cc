@@ -60,9 +60,9 @@ DROGON_TEST(CreateExpenseStoresNormalizedExpense) {
 
     (void)drogon::sync_wait(sut.useCase.execute(kTripId, newExpense));
 
-    REQUIRE(sut.repository->lastCreatedExpense.has_value());
-    CHECK(sut.repository->lastCreatedExpense->description == "Dinner");
-    CHECK(sut.repository->lastCreatedExpense->currencyCode == "COP");
+    REQUIRE(sut.repository->lastCreated.has_value());
+    CHECK(sut.repository->lastCreated->description == "Dinner");
+    CHECK(sut.repository->lastCreated->currencyCode == "COP");
 }
 
 DROGON_TEST(CreateExpenseComputesAmountOwedOfEachShare) {
@@ -73,8 +73,8 @@ DROGON_TEST(CreateExpenseComputesAmountOwedOfEachShare) {
 
     (void)drogon::sync_wait(sut.useCase.execute(kTripId, newExpense));
 
-    REQUIRE(sut.repository->lastCreatedExpense.has_value());
-    const auto& shares = sut.repository->lastCreatedExpense->shares;
+    REQUIRE(sut.repository->lastCreated.has_value());
+    const auto& shares = sut.repository->lastCreated->shares;
     REQUIRE(shares.size() == 3);
     CHECK(shares[0].amountOwedCents == 33);
     CHECK(shares[1].amountOwedCents == 33);

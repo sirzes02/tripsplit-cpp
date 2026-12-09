@@ -11,16 +11,16 @@
 namespace tripsplit::expenses {
 
 // Expenses live under their trip: /api/v1/trips/{tripId}/expenses.
-class ExpenseController : public drogon::HttpController<ExpenseController, false> {
+class ExpensesController : public drogon::HttpController<ExpensesController, false> {
 public:
-    ExpenseController(ExpenseUseCases useCases, std::shared_ptr<api::IdempotentRequests> idempotentRequests);
+    ExpensesController(ExpenseUseCases useCases, std::shared_ptr<api::IdempotentRequests> idempotentRequests);
 
     METHOD_LIST_BEGIN
-    ADD_METHOD_TO(ExpenseController::list, "/api/v1/trips/{tripId}/expenses", drogon::Get);
-    ADD_METHOD_TO(ExpenseController::create, "/api/v1/trips/{tripId}/expenses", drogon::Post);
-    ADD_METHOD_TO(ExpenseController::get, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Get);
-    ADD_METHOD_TO(ExpenseController::update, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Put);
-    ADD_METHOD_TO(ExpenseController::remove, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Delete);
+    ADD_METHOD_TO(ExpensesController::list, "/api/v1/trips/{tripId}/expenses", drogon::Get);
+    ADD_METHOD_TO(ExpensesController::create, "/api/v1/trips/{tripId}/expenses", drogon::Post);
+    ADD_METHOD_TO(ExpensesController::get, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Get);
+    ADD_METHOD_TO(ExpensesController::update, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Put);
+    ADD_METHOD_TO(ExpensesController::remove, "/api/v1/trips/{tripId}/expenses/{expenseId}", drogon::Delete);
     METHOD_LIST_END
 
     drogon::Task<drogon::HttpResponsePtr> list(drogon::HttpRequestPtr request, std::string tripId);

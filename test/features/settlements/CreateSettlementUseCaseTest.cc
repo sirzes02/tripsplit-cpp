@@ -60,9 +60,9 @@ DROGON_TEST(CreateSettlementStoresNormalizedSettlement) {
 
     (void)drogon::sync_wait(sut.useCase.execute(kTripId, newSettlement));
 
-    REQUIRE(sut.repository->lastCreatedSettlement.has_value());
-    CHECK(sut.repository->lastCreatedSettlement->currencyCode == "COP");
-    CHECK(!sut.repository->lastCreatedSettlement->note.has_value());
+    REQUIRE(sut.repository->lastCreated.has_value());
+    CHECK(sut.repository->lastCreated->currencyCode == "COP");
+    CHECK(!sut.repository->lastCreated->note.has_value());
 }
 
 DROGON_TEST(CreateSettlementRejectsInvalidSettlementWithoutCallingRepository) {

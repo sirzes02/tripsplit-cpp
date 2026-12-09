@@ -13,12 +13,12 @@
 #include <drogon/orm/Exception.h>
 
 #include "Participants.h"
-#include "Trips.h"
 #include "features/participants/data/mappers/ParticipantMapper.h"
 #include "features/participants/domain/models/NewParticipant.h"
 #include "features/participants/domain/models/Participant.h"
 #include "shared/db/KeysetPage.h"
 #include "shared/db/SqliteErrors.h"
+#include "shared/db/TripScope.h"
 #include "shared/db/VersionedRows.h"
 #include "shared/errors/ConflictError.h"
 #include "shared/errors/NotFoundError.h"
@@ -32,17 +32,11 @@ namespace tripsplit::participants {
 namespace {
 
 using Participants = drogon_model::sqlite3::Participants;
-using Trips = drogon_model::sqlite3::Trips;
 
 // Starts the messages of version conflicts: "participant was changed by someone else: ..."
 constexpr auto kEntityName = "participant";
 // The columns of UNIQUE (trip_id, email), as SQLite names them when a write breaks it
 constexpr auto kTripEmailColumns = "participants.trip_id, participants.email";
-
-// Lookups, updates and deletes see only the participants of the trip in the URL
-shared::ParentScope inTrip(std::string tripId) {
-    return shared::ParentScope{.column = Participants::Cols::_trip_id, .value = std::move(tripId)};
-}
 
 // Turns a broken constraint of a create or update into a domain error; any other database error is left for the
 // caller to rethrow.
@@ -90,7 +84,7 @@ drogon::Task<Participant> SqliteParticipantRepository::create(std::string tripId
 }
 
 drogon::Task<bool> SqliteParticipantRepository::tripExists(std::string tripId) {
-    co_return co_await shared::existsByPrimaryKey<Trips>(dbClient(), std::move(tripId));
+    co_return co_await shared::tripExists(dbClient(), std::move(tripId));
 }
 
 drogon::Task<shared::Page<Participant>> SqliteParticipantRepository::findPage(std::string tripId, std::size_t limit,
@@ -131,7 +125,8 @@ SqliteParticipantRepository::update(std::string tripId, std::string participantI
 
         if (result.empty()) {
             co_await shared::throwIfVersionConflict<Participants>(dbClient(), std::move(participantId), expectedVersion,
-                                                                  kEntityName, inTrip(std::move(tripId)));
+                                                                  kEntityName,
+                                                                  shared::inTrip<Participants>(std::move(tripId)));
             co_return std::nullopt;
         }
 
@@ -146,7 +141,8 @@ drogon::Task<bool> SqliteParticipantRepository::remove(std::string tripId, std::
                                                        std::optional<std::int64_t> expectedVersion) {
     try {
         co_return co_await shared::deleteVersioned<Participants>(dbClient(), std::move(participantId), expectedVersion,
-                                                                 kEntityName, inTrip(std::move(tripId)));
+                                                                 kEntityName,
+                                                                 shared::inTrip<Participants>(std::move(tripId)));
     } catch (const drogon::orm::DrogonDbException& error) {
         // expenses, expense_shares and settlements point at participants with no ON DELETE action, so SQLite refuses
         if (shared::isForeignKeyViolation(error)) {

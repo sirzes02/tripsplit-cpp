@@ -10,14 +10,12 @@
 #include <drogon/HttpAppFramework.h>
 
 #include "Settlements.h"
-#include "Trips.h"
 #include "features/settlements/data/mappers/SettlementMapper.h"
 #include "features/settlements/domain/models/NewSettlement.h"
 #include "features/settlements/domain/models/Settlement.h"
 #include "shared/db/KeysetPage.h"
+#include "shared/db/TripScope.h"
 #include "shared/db/VersionedRows.h"
-#include "shared/errors/NotFoundError.h"
-#include "shared/errors/ValidationError.h"
 #include "shared/ids/IdGenerator.h"
 #include "shared/pagination/Cursor.h"
 #include "shared/pagination/Page.h"
@@ -32,33 +30,16 @@ namespace tripsplit::settlements {
 namespace {
 
 using Settlements = drogon_model::sqlite3::Settlements;
-using Trips = drogon_model::sqlite3::Trips;
 
 // Starts the messages of version conflicts: "settlement was changed by someone else: ..."
 constexpr auto kEntityName = "settlement";
 
-// Lookups, updates and deletes see only the settlements of the trip in the URL
-shared::ParentScope inTrip(std::string tripId) {
-    return shared::ParentScope{.column = Settlements::Cols::_trip_id, .value = std::move(tripId)};
-}
-
-drogon::Task<> requireTrip(drogon::orm::DbClientPtr client, std::string tripId) {
-    if (!co_await shared::existsByPrimaryKey<Trips>(std::move(client), std::move(tripId))) {
-        throw shared::NotFoundError("trip not found");
-    }
-}
-
-// Both must be participants of this trip. The foreign keys only check that they exist in some trip. The validator
-// already made sure they are different, so two rows must match.
+// Both must be participants of this trip.
 drogon::Task<> requireParticipantsOfTrip(drogon::orm::DbClientPtr client, std::string tripId,
-                                         std::string fromParticipantId, std::string toParticipantId) {
-    const auto result =
-        co_await client->execSqlCoro("SELECT COUNT(*) AS found FROM participants WHERE trip_id = ? AND id IN (?, ?)",
-                                     tripId, fromParticipantId, toParticipantId);
-
-    if (result[0]["found"].as<std::int64_t>() != 2) {
-        throw shared::ValidationError("fromParticipantId and toParticipantId must be participants of the trip");
-    }
+                                         const std::string& fromParticipantId, const std::string& toParticipantId) {
+    co_await shared::requireParticipantsOfTrip(
+        std::move(client), std::move(tripId), {fromParticipantId, toParticipantId},
+        "fromParticipantId and toParticipantId must be participants of the trip");
 }
 
 } // namespace
@@ -88,7 +69,7 @@ drogon::Task<Settlement> SqliteSettlementRepository::create(std::string tripId, 
     const auto transaction = co_await dbClient()->newTransactionCoro();
 
     try {
-        co_await requireTrip(transaction, settlement.tripId);
+        co_await shared::requireTrip(transaction, settlement.tripId);
         co_await requireParticipantsOfTrip(transaction, settlement.tripId, settlement.fromParticipantId,
                                            settlement.toParticipantId);
 
@@ -103,7 +84,7 @@ drogon::Task<Settlement> SqliteSettlementRepository::create(std::string tripId, 
 }
 
 drogon::Task<bool> SqliteSettlementRepository::tripExists(std::string tripId) {
-    co_return co_await shared::existsByPrimaryKey<Trips>(dbClient(), std::move(tripId));
+    co_return co_await shared::tripExists(dbClient(), std::move(tripId));
 }
 
 drogon::Task<shared::Page<Settlement>> SqliteSettlementRepository::findPage(std::string tripId, std::size_t limit,
@@ -136,7 +117,8 @@ SqliteSettlementRepository::update(std::string tripId, std::string settlementId,
 
     try {
         // Inside the transaction nothing changes between these checks and the write
-        if (!co_await shared::existsByPrimaryKey<Settlements>(transaction, settlementId, inTrip(tripId))) {
+        if (!co_await shared::existsByPrimaryKey<Settlements>(transaction, settlementId,
+                                                              shared::inTrip<Settlements>(tripId))) {
             transaction->rollback();
             co_return std::nullopt;
         }
@@ -167,7 +149,8 @@ SqliteSettlementRepository::update(std::string tripId, std::string settlementId,
 drogon::Task<bool> SqliteSettlementRepository::remove(std::string tripId, std::string settlementId,
                                                       std::optional<std::int64_t> expectedVersion) {
     co_return co_await shared::deleteVersioned<Settlements>(dbClient(), std::move(settlementId), expectedVersion,
-                                                            kEntityName, inTrip(std::move(tripId)));
+                                                            kEntityName,
+                                                            shared::inTrip<Settlements>(std::move(tripId)));
 }
 
 // Resolved on each call: Drogon creates its DB clients inside app().run(), after the repository is built.

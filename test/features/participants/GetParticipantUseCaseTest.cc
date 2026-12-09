@@ -21,13 +21,13 @@ using tripsplit::shared::NotFoundError;
 
 DROGON_TEST(GetParticipantReturnsStoredParticipant) {
     auto repository = std::make_shared<ParticipantRepositorySpy>();
-    repository->stubbedParticipants = {makeParticipant("participant-1")};
+    repository->stubbedItems = {makeParticipant("participant-1")};
     const GetParticipantUseCase useCase(repository);
 
     const auto participant = drogon::sync_wait(useCase.execute(kTripId, "participant-1"));
 
     CHECK(participant.id == "participant-1");
-    CHECK(repository->lastFoundParticipantId == "participant-1");
+    CHECK(repository->lastFoundId == "participant-1");
 }
 
 DROGON_TEST(GetParticipantThrowsNotFoundForUnknownId) {
@@ -39,7 +39,7 @@ DROGON_TEST(GetParticipantThrowsNotFoundForUnknownId) {
 
 DROGON_TEST(GetParticipantThrowsNotFoundForParticipantOfAnotherTrip) {
     auto repository = std::make_shared<ParticipantRepositorySpy>();
-    repository->stubbedParticipants = {makeParticipant("participant-1", "ana@example.com", "trip-2")};
+    repository->stubbedItems = {makeParticipant("participant-1", "ana@example.com", "trip-2")};
     const GetParticipantUseCase useCase(repository);
 
     CHECK_THROWS_AS(drogon::sync_wait(useCase.execute(kTripId, "participant-1")), NotFoundError);

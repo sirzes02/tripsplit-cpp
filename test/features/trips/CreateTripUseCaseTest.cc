@@ -42,8 +42,8 @@ DROGON_TEST(CreateTripReturnsTripFromRepository) {
     CHECK(trip.id == "trip-1");
     CHECK(trip.name == "Cartagena");
     CHECK(sut.repository->createCallCount == 1);
-    REQUIRE(sut.repository->lastCreatedTrip.has_value());
-    CHECK(sut.repository->lastCreatedTrip->destination == "Colombia");
+    REQUIRE(sut.repository->lastCreated.has_value());
+    CHECK(sut.repository->lastCreated->destination == "Colombia");
 }
 
 DROGON_TEST(CreateTripStoresTrimmedText) {
@@ -53,8 +53,8 @@ DROGON_TEST(CreateTripStoresTrimmedText) {
 
     (void)drogon::sync_wait(sut.useCase.execute(newTrip));
 
-    REQUIRE(sut.repository->lastCreatedTrip.has_value());
-    CHECK(sut.repository->lastCreatedTrip->name == "Cartagena");
+    REQUIRE(sut.repository->lastCreated.has_value());
+    CHECK(sut.repository->lastCreated->name == "Cartagena");
 }
 
 DROGON_TEST(CreateTripAcceptsSameDayTrip) {

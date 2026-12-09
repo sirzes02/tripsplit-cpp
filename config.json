@@ -13,13 +13,13 @@
             "filename": "data/tripsplit.db",
             "is_fast": false,
             "number_of_connections": 1,
-            "timeout": -1.0
+            "timeout": 10.0
         }
     ],
     "app": {
         "number_of_threads": 1,
         "log": {
-            "log_level": "DEBUG"
+            "log_level": "INFO"
         },
         "handle_sig_term": true,
         "client_max_body_size": "1M",

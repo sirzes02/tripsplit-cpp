@@ -125,14 +125,17 @@ have new versions.
 | --------------------- | --------------------------- | ------------------- | ---------------------------------------------- |
 | `TRIPSPLIT_PORT`      | `listeners[0].port`         | `5555`              | 1–65535                                        |
 | `TRIPSPLIT_DB_PATH`   | `db_clients[0].filename`    | `data/tripsplit.db` | Path to the SQLite file                        |
-| `TRIPSPLIT_LOG_LEVEL` | `app.log.log_level`         | `DEBUG`             | `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL` |
+| `TRIPSPLIT_LOG_LEVEL` | `app.log.log_level`         | `INFO`              | `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL` |
 | `TRIPSPLIT_THREADS`   | `app.number_of_threads`     | `1`                 | 0–256 (`0` = one per CPU core)                 |
 
 For example:
 
 ```sh
-TRIPSPLIT_PORT=8080 TRIPSPLIT_LOG_LEVEL=INFO ./build/dev/tripsplit
+TRIPSPLIT_PORT=8080 TRIPSPLIT_LOG_LEVEL=DEBUG ./build/dev/tripsplit
 ```
+
+A database query that takes longer than 10 seconds (`db_clients[0].timeout`) fails and the request gets a `500`,
+instead of keeping its connection busy forever: the pool has a single connection.
 
 An empty variable counts as unset. If a value is invalid, the server logs which variable is wrong and exits.
 
@@ -217,7 +220,8 @@ src/
 ├── shared/              helpers with no HTTP
 │   ├── db/                SqliteMigrator, SqlitePragmas, and the Sqlite*Repository helpers: KeysetPage
 │   │                      (findPage), VersionedRows (find or check by id, within a trip for nested resources;
-│   │                      versioned delete, 412 check), SqliteErrors (broken UNIQUE / FOREIGN KEY), StoredValues
+│   │                      versioned delete, 412 check), SqliteErrors (broken UNIQUE / FOREIGN KEY), StoredValues,
+│   │                      TripScope (rows of a trip: inTrip, requireTrip, requireParticipantsOfTrip)
 │   ├── errors/            DomainError, ValidationError, NotFoundError, ConflictError, VersionConflictError
 │   ├── idempotency/       IdempotencyStore and its SQLite implementation
 │   ├── ids/               IdGenerator, UuidV7Generator: time-ordered ids for new entities

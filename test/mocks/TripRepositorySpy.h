@@ -1,59 +1,51 @@
 #pragma once
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <stdexcept>
+#include <string>
+#include <utility>
 
 #include "features/trips/domain/models/NewTrip.h"
 #include "features/trips/domain/models/Trip.h"
 #include "features/trips/domain/repositories/TripRepository.h"
-#include "shared/errors/VersionConflictError.h"
+#include "mocks/RepositorySpyBase.h"
 #include "shared/pagination/Cursor.h"
 #include "shared/pagination/Page.h"
 
 namespace tripsplit::trips {
 
-class TripRepositorySpy final : public TripRepository {
+// Trips do not belong to a trip: every call passes std::nullopt as the tripId of RepositorySpyBase.
+class TripRepositorySpy final : public TripRepository, public testsupport::RepositorySpyBase<Trip, NewTrip> {
 public:
-    // Stubbed Data
-    std::string stubbedId = "trip-1";
-    std::chrono::sys_seconds stubbedCreatedAt{};
-    std::vector<Trip> stubbedTrips;
-    shared::Page<Trip> stubbedPage;
-
-    // Error Injection
-    std::optional<std::runtime_error> errorToThrow;
-
-    // Call Counts
-    int createCallCount = 0;
-    std::optional<NewTrip> lastCreatedTrip;
-    int findPageCallCount = 0;
-    std::optional<std::size_t> lastPageLimit;
-    std::optional<shared::Cursor> lastPageAfter;
-    int findByIdCallCount = 0;
-    std::optional<std::string> lastFoundTripId;
-    int updateCallCount = 0;
-    std::optional<std::string> lastUpdatedTripId;
-    std::optional<std::int64_t> lastUpdateExpectedVersion;
-    int removeCallCount = 0;
-    std::optional<std::string> lastRemovedTripId;
-    std::optional<std::int64_t> lastRemoveExpectedVersion;
+    TripRepositorySpy() : RepositorySpyBase("trip-1") {}
 
     // TripRepository
-    drogon::Task<Trip> create(NewTrip newTrip) override {
-        ++createCallCount;
-        lastCreatedTrip = newTrip;
+    drogon::Task<Trip> create(NewTrip newTrip) override { co_return recordCreate(std::nullopt, std::move(newTrip)); }
 
-        if (errorToThrow) {
-            throw *errorToThrow;
-        }
+    drogon::Task<shared::Page<Trip>> findPage(std::size_t limit, std::optional<shared::Cursor> after) override {
+        co_return recordFindPage(std::nullopt, limit, std::move(after));
+    }
 
-        co_return Trip{
+    drogon::Task<std::optional<Trip>> findById(std::string tripId) override {
+        co_return recordFindById(std::nullopt, tripId);
+    }
+
+    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes,
+                                             std::optional<std::int64_t> expectedVersion) override {
+        co_return recordUpdate(std::nullopt, tripId, std::move(changes), expectedVersion);
+    }
+
+    drogon::Task<bool> remove(std::string tripId, std::optional<std::int64_t> expectedVersion) override {
+        co_return recordRemove(std::nullopt, tripId, expectedVersion);
+    }
+
+private:
+    Trip makeEntity(const TripId& /*tripId*/, NewTrip newTrip) const override {
+        return Trip{
             .id = stubbedId,
-            .name = newTrip.name,
-            .destination = newTrip.destination,
+            .name = std::move(newTrip.name),
+            .destination = std::move(newTrip.destination),
             .startDate = newTrip.startDate,
             .endDate = newTrip.endDate,
             .createdAt = stubbedCreatedAt,
@@ -62,86 +54,11 @@ public:
         };
     }
 
-    drogon::Task<shared::Page<Trip>> findPage(std::size_t limit, std::optional<shared::Cursor> after) override {
-        ++findPageCallCount;
-        lastPageLimit = limit;
-        lastPageAfter = std::move(after);
-
-        if (errorToThrow) {
-            throw *errorToThrow;
-        }
-
-        co_return stubbedPage;
-    }
-
-    drogon::Task<std::optional<Trip>> findById(std::string tripId) override {
-        ++findByIdCallCount;
-        lastFoundTripId = tripId;
-
-        if (errorToThrow) {
-            throw *errorToThrow;
-        }
-
-        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
-
-        if (match == stubbedTrips.end()) {
-            co_return std::nullopt;
-        }
-
-        co_return *match;
-    }
-
-    drogon::Task<std::optional<Trip>> update(std::string tripId, NewTrip changes,
-                                             std::optional<std::int64_t> expectedVersion) override {
-        ++updateCallCount;
-        lastUpdatedTripId = tripId;
-        lastUpdateExpectedVersion = expectedVersion;
-
-        if (errorToThrow) {
-            throw *errorToThrow;
-        }
-
-        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
-
-        if (match == stubbedTrips.end()) {
-            co_return std::nullopt;
-        }
-
-        throwIfVersionDiffers(*match, expectedVersion);
-
-        match->name = std::move(changes.name);
-        match->destination = std::move(changes.destination);
-        match->startDate = changes.startDate;
-        match->endDate = changes.endDate;
-        ++match->version;
-
-        co_return *match;
-    }
-
-    drogon::Task<bool> remove(std::string tripId, std::optional<std::int64_t> expectedVersion) override {
-        ++removeCallCount;
-        lastRemovedTripId = tripId;
-        lastRemoveExpectedVersion = expectedVersion;
-
-        if (errorToThrow) {
-            throw *errorToThrow;
-        }
-
-        const auto match = std::ranges::find(stubbedTrips, tripId, &Trip::id);
-
-        if (match != stubbedTrips.end()) {
-            throwIfVersionDiffers(*match, expectedVersion);
-        }
-
-        co_return std::erase_if(stubbedTrips, [&tripId](const Trip& trip) { return trip.id == tripId; }) > 0;
-    }
-
-private:
-    // Same contract as the real repository: a stale expectedVersion is a conflict
-    static void throwIfVersionDiffers(const Trip& trip, std::optional<std::int64_t> expectedVersion) {
-        if (expectedVersion && trip.version != *expectedVersion) {
-            throw shared::VersionConflictError("version conflict");
-        }
+    void applyChanges(Trip& trip, NewTrip changes) const override {
+        trip.name = std::move(changes.name);
+        trip.destination = std::move(changes.destination);
+        trip.startDate = changes.startDate;
+        trip.endDate = changes.endDate;
     }
 };
 

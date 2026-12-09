@@ -35,7 +35,7 @@ struct Sut {
 
 Sut makeSut() {
     auto repository = std::make_shared<SettlementRepositorySpy>();
-    repository->stubbedSettlements = {makeSettlement("settlement-1")};
+    repository->stubbedItems = {makeSettlement("settlement-1")};
 
     return Sut{repository, UpdateSettlementUseCase(repository)};
 }

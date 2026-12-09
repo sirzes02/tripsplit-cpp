@@ -42,7 +42,7 @@
 ## Testing
 
 - Use the Drogon test framework (`DROGON_TEST`, `CHECK`, `REQUIRE`, `CO_REQUIRE`) in `test/`.
-- Use cases are tested with `*Spy` repositories from `test/mocks/`, without a database or HTTP server. Spies record call counts and allow injecting errors.
+- Use cases are tested with `*Spy` repositories from `test/mocks/`, without a database or HTTP server. Spies record call counts and allow injecting errors. A CRUD repository spy derives from `testsupport::RepositorySpyBase<Entity, NewEntity>` (`test/mocks/RepositorySpyBase.h`): each method is one `record*` call, and the spy only implements `makeEntity`, `applyChanges` and, for rules such as unique values, `checkWrite`. Never copy the bookkeeping into a new spy.
 - `Sqlite*` classes get integration tests against the test database from `test/test_main.cc` (DB client `testsupport::kTestDbClientName`, real migrations). Start each test with `clearTable(...)` from `test/support/TestDatabase.h`, and insert the rows a test needs with its helpers (`insertTrip`, `insertParticipant`) and `testsupport::kNow` (`test/support/FixedClock.h`); add new shared helpers there instead of copying them between tests.
 - The Drogon test framework has no `CHECK_FALSE`: write `CHECK(!...)`.
 - DTOs and shared helpers (dates, text) have plain unit tests. Coverage: `./scripts/coverage.sh`.
@@ -61,7 +61,8 @@
 - Look up single entities by primary key or `Criteria`; never load everything and filter in memory.
 - Turn broken constraints into domain errors with `shared::isUniqueViolation` / `shared::isForeignKeyViolation` (`src/shared/db/SqliteErrors.h`), never by searching SQLite's message text in a repository.
 - Writes to several tables go in one transaction (`co_await dbClient()->newTransactionCoro()`, `transaction->rollback()` in a `catch (...)` that rethrows). Inside it, every query goes through the transaction, never `dbClient()`: the pool has one connection (`config.json`), which the transaction holds, so a query on `dbClient()` waits forever. Helpers take a `DbClientPtr` so they work with both.
-- Checking that the parent trip exists on a write: a single `INSERT` relies on its foreign key (catch `isForeignKeyViolation` → `NotFoundError("trip not found")`); a write inside a transaction checks explicitly first (`shared::existsByPrimaryKey<Trips>`).
+- Checking that the parent trip exists on a write: a single `INSERT` relies on its foreign key (catch `isForeignKeyViolation` → `NotFoundError("trip not found")`); a write inside a transaction checks explicitly first (`shared::requireTrip`).
+- Resources nested under a trip use `src/shared/db/TripScope.h`: `shared::inTrip<Model>(tripId)` as the `ParentScope` of lookups, updates and deletes, `shared::tripExists` / `shared::requireTrip`, and `shared::requireParticipantsOfTrip` to check that the participants a row names belong to its trip. Never copy them into a repository.
 - Schema changes go in a new `db/migrations/NNNN_description.sql`; the server applies pending migrations on startup (`SqliteMigrator`). Never edit a migration that has already been applied. Foreign keys are enforced (`shared/db/SqlitePragmas.h`): declare relations with `REFERENCES` and an explicit `ON DELETE`. New per-connection SQLite settings go in `sqliteConnectionPragmas()`, never only in `config.json`.
 
 ### Controllers
