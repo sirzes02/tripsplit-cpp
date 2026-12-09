@@ -294,6 +294,19 @@ DROGON_TEST(SqliteParticipantRepositoryRemoveWithStaleVersionThrowsAndKeepsParti
     CHECK(drogon::sync_wait(repository.findById(kTripId, created.id)).has_value());
 }
 
+DROGON_TEST(SqliteParticipantRepositoryRemoveThrowsConflictForParticipantNamedByAnExpense) {
+    auto repository = makeRepository();
+    const auto created = drogon::sync_wait(repository.create(kTripId, makeNewParticipant()));
+    testDbClient()->execSqlSync(
+        "INSERT INTO expenses (id, trip_id, paid_by_participant_id, description, amount_cents, currency_code, "
+        "occurred_at, created_at, updated_at) VALUES ('expense-1', ?, ?, 'Dinner', 1000, 'COP', "
+        "'2027-01-11T20:00:00Z', '2027-01-11T20:00:00Z', '2027-01-11T20:00:00Z')",
+        std::string(kTripId), created.id);
+
+    CHECK_THROWS_AS(drogon::sync_wait(repository.remove(kTripId, created.id, std::nullopt)), ConflictError);
+    CHECK(drogon::sync_wait(repository.findById(kTripId, created.id)).has_value());
+}
+
 // Deleting a trip
 
 DROGON_TEST(SqliteParticipantRepositoryParticipantsAreDeletedWithTheirTrip) {

@@ -54,8 +54,8 @@ std::optional<std::string> validateEmail(const std::optional<std::string>& email
     }
 
     if (normalized.size() > ParticipantValidator::kMaxEmailLength) {
-        throw shared::ValidationError("email must be at most " +
-                                      std::to_string(ParticipantValidator::kMaxEmailLength) + " characters");
+        throw shared::ValidationError("email must be at most " + std::to_string(ParticipantValidator::kMaxEmailLength) +
+                                      " characters");
     }
 
     if (!looksLikeEmail(normalized)) {
