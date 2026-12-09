@@ -34,10 +34,6 @@ public:
 
 private:
     [[nodiscard]] drogon::orm::DbClientPtr dbClient() const;
-    // Call after a versioned write that matched no row: throws shared::VersionConflictError if the participant exists
-    // in the trip with another version, and returns if it does not exist (the caller reports not found).
-    drogon::Task<> throwIfVersionConflict(std::string tripId, std::string participantId,
-                                          std::optional<std::int64_t> expectedVersion);
 
     std::shared_ptr<const shared::Clock> clock_;
     std::shared_ptr<shared::IdGenerator> idGenerator_;

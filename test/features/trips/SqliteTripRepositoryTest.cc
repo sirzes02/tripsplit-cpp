@@ -25,28 +25,17 @@ using tripsplit::shared::UuidV7Generator;
 using tripsplit::shared::VersionConflictError;
 using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
+using tripsplit::testsupport::insertTrip;
+using tripsplit::testsupport::kNow;
 using tripsplit::testsupport::kTestDbClientName;
-using tripsplit::testsupport::testDbClient;
 using tripsplit::trips::NewTrip;
 using tripsplit::trips::SqliteTripRepository;
 using tripsplit::trips::testdata::date;
 using tripsplit::trips::testdata::makeNewTrip;
 
-// 2027-01-01T09:30:00Z
-const std::chrono::sys_seconds kNow =
-    std::chrono::sys_days{std::chrono::year{2027} / 1 / 1} + std::chrono::hours{9} + std::chrono::minutes{30};
-
 SqliteTripRepository makeRepository(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
     clearTable("trips");
     return SqliteTripRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
-}
-
-// Inserts a row with a fixed created_at, to test ordering without depending on the clock.
-void insertTrip(const std::string& tripId, const std::string& createdAt) {
-    testDbClient()->execSqlSync(
-        "INSERT INTO trips (id, name, destination, start_date, end_date, created_at, updated_at) "
-        "VALUES (?, 'Trip', 'Somewhere', '2027-01-10', '2027-01-15', ?, ?)",
-        tripId, createdAt, createdAt);
 }
 
 NewTrip makeChanges() {

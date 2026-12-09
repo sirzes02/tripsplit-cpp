@@ -1,6 +1,7 @@
 #include "shared/text/Text.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -22,6 +23,18 @@ std::string trim(std::string_view text) {
 
     const auto last = text.find_last_not_of(kWhitespace);
     return std::string(text.substr(first, last - first + 1));
+}
+
+std::string toLowerAscii(std::string text) {
+    std::ranges::transform(text, text.begin(),
+                           [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+    return text;
+}
+
+std::string toUpperAscii(std::string text) {
+    std::ranges::transform(text, text.begin(),
+                           [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
+    return text;
 }
 
 std::size_t characterCount(std::string_view utf8) {

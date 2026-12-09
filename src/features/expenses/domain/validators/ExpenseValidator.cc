@@ -1,7 +1,6 @@
 #include "features/expenses/domain/validators/ExpenseValidator.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -19,12 +18,6 @@
 namespace tripsplit::expenses {
 
 namespace {
-
-std::string toUpperAscii(std::string text) {
-    std::ranges::transform(text, text.begin(),
-                           [](unsigned char character) { return static_cast<char>(std::toupper(character)); });
-    return text;
-}
 
 // Three letters A-Z. Whether ISO 4217 actually lists the code is not checked: the app only shows it.
 bool isCurrencyCode(std::string_view code) {
@@ -76,7 +69,7 @@ NewExpense ExpenseValidator::validate(NewExpense expense) {
         throw shared::ValidationError("amountCents must be between 1 and " + std::to_string(kMaxAmountCents));
     }
 
-    expense.currencyCode = toUpperAscii(shared::trim(expense.currencyCode));
+    expense.currencyCode = shared::toUpperAscii(shared::trim(expense.currencyCode));
 
     if (!isCurrencyCode(expense.currencyCode)) {
         throw shared::ValidationError("currencyCode must be a 3-letter ISO 4217 code, such as COP or USD");

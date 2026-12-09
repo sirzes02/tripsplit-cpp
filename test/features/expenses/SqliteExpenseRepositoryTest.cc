@@ -37,28 +37,14 @@ using tripsplit::shared::ValidationError;
 using tripsplit::shared::VersionConflictError;
 using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
+using tripsplit::testsupport::insertParticipant;
+using tripsplit::testsupport::insertTrip;
+using tripsplit::testsupport::kNow;
 using tripsplit::testsupport::kTestDbClientName;
 using tripsplit::testsupport::testDbClient;
 
 constexpr auto kOtherTripId = "trip-2";
 constexpr auto kOtherTripParticipantId = "participant-of-trip-2";
-
-// 2027-01-01T09:30:00Z
-const std::chrono::sys_seconds kNow =
-    std::chrono::sys_days{std::chrono::year{2027} / 1 / 1} + std::chrono::hours{9} + std::chrono::minutes{30};
-
-void insertTrip(const std::string& tripId) {
-    testDbClient()->execSqlSync("INSERT INTO trips (id, name, destination, start_date, end_date, created_at, "
-                                "updated_at) VALUES (?, 'Trip', 'Somewhere', '2027-01-10', '2027-01-15', "
-                                "'2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')",
-                                tripId);
-}
-
-void insertParticipant(const std::string& participantId, const std::string& tripId) {
-    testDbClient()->execSqlSync("INSERT INTO participants (id, trip_id, name, created_at, updated_at) "
-                                "VALUES (?, ?, 'Participant', '2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')",
-                                participantId, tripId);
-}
 
 // Starts each test with two trips: trip-1 with Ana and Luis, trip-2 with a participant of its own. Deleting the trips
 // deletes their participants, expenses and shares too (ON DELETE CASCADE).

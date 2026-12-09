@@ -16,12 +16,6 @@ namespace tripsplit::participants {
 
 namespace {
 
-std::string toLowerAscii(std::string text) {
-    std::ranges::transform(text, text.begin(),
-                           [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-    return text;
-}
-
 // Deliberately simple: one '@' with text before it, and a domain with a dot that is neither first nor last.
 // The only real proof that an address exists is sending it a message, which is out of scope for now.
 bool looksLikeEmail(std::string_view email) {
@@ -47,7 +41,7 @@ std::optional<std::string> validateEmail(const std::optional<std::string>& email
         return std::nullopt;
     }
 
-    std::string normalized = toLowerAscii(shared::trim(*email));
+    std::string normalized = shared::toLowerAscii(shared::trim(*email));
 
     if (normalized.empty()) {
         return std::nullopt;

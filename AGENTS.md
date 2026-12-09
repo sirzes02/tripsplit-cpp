@@ -12,13 +12,13 @@
 - Design decisions are recorded in `docs/adr/` (read the index before changing a convention). A new decision that changes how the project is built gets a new ADR from `docs/adr/template.md` in the same change; never rewrite an accepted ADR, supersede it.
 
 - C++20 + Drogon. SQLite through the Drogon ORM.
-- Each feature has three layers: `domain` (pure C++; the only Drogon include allowed is `<drogon/utils/coroutine.h>` for `drogon::Task`), `data` (ORM, repository implementations) and `api` (controllers, DTOs).
+- Each feature has three layers: `domain` (pure C++; the only Drogon include allowed is `<drogon/utils/coroutine.h>` for `drogon::Task`), `data` (ORM, repository implementations) and `api` (controllers, DTOs). Domain logic that is neither validation nor a use case, such as `ExpenseSplitter`, goes in `domain/services/`.
 - Controllers stay thin: parse the request, call a use case, map the result to a JSON response. No business logic or SQL in controllers.
 - `AppDependencies` (`src/app/`) builds repositories and use cases. `main.cc` creates controllers from it and registers them with `drogon::app().registerController(...)`.
 - Controllers use `drogon::HttpController<T, false>` and receive their feature's use cases through their constructor, grouped in a `<Feature>UseCases` struct (`domain/usecases/TripUseCases.h`) that holds them by value; never pass `AppDependencies` into a controller.
 - Repositories stay behind domain interfaces.
 - Use coroutines for async work (`drogon::Task<>`, `co_await`, `CoroMapper`). No new callback-style handlers and no synchronous DB calls on the event loop.
-- Domain errors are typed (`NotFoundError`, `ValidationError`, ...) and are translated to HTTP status codes in one place. Never leak database error messages to clients.
+- Domain errors are typed (`NotFoundError`, `ValidationError`, ...) and are translated to HTTP status codes in one place: the `kStatusByCode` table in `src/api/ExceptionHandler.cc`. A new `DomainError` subclass gets its `code` added there (a code missing from the table is answered as a 500). Never leak database error messages to clients.
 - Secrets come from environment variables, never from committed config.
 - `config.json` holds development defaults; `AppConfig` (`src/app/`) overrides them with `TRIPSPLIT_*` environment variables and validates them. New runtime settings follow the same pattern and are listed in the README.
 
@@ -43,7 +43,8 @@
 
 - Use the Drogon test framework (`DROGON_TEST`, `CHECK`, `REQUIRE`, `CO_REQUIRE`) in `test/`.
 - Use cases are tested with `*Spy` repositories from `test/mocks/`, without a database or HTTP server. Spies record call counts and allow injecting errors.
-- `Sqlite*` classes get integration tests against the test database from `test/test_main.cc` (DB client `testsupport::kTestDbClientName`, real migrations). Start each test with `clearTable(...)` from `test/support/TestDatabase.h`.
+- `Sqlite*` classes get integration tests against the test database from `test/test_main.cc` (DB client `testsupport::kTestDbClientName`, real migrations). Start each test with `clearTable(...)` from `test/support/TestDatabase.h`, and insert the rows a test needs with its helpers (`insertTrip`, `insertParticipant`) and `testsupport::kNow` (`test/support/FixedClock.h`); add new shared helpers there instead of copying them between tests.
+- The Drogon test framework has no `CHECK_FALSE`: write `CHECK(!...)`.
 - DTOs and shared helpers (dates, text) have plain unit tests. Coverage: `./scripts/coverage.sh`.
 - Do not build or run tests unless explicitly asked; when finishing a change, list the relevant tests.
 - Do not modify unrelated files.
@@ -58,16 +59,20 @@
 - `models/` is generated: never edit it by hand; it is excluded from formatting. After a migration that changes a table, regenerate it with `./scripts/generate-models.sh` (applies the migrations to a temporary database and runs `drogon_ctl`); list new tables in `models/model.json` ("tables").
 - New entities get their id from `shared::IdGenerator` (`UuidV7Generator`, time-ordered, docs/adr/0011), received through the `Sqlite*Repository` constructor; never `drogon::utils::getUuid()`.
 - Look up single entities by primary key or `Criteria`; never load everything and filter in memory.
+- Turn broken constraints into domain errors with `shared::isUniqueViolation` / `shared::isForeignKeyViolation` (`src/shared/db/SqliteErrors.h`), never by searching SQLite's message text in a repository.
+- Writes to several tables go in one transaction (`co_await dbClient()->newTransactionCoro()`, `transaction->rollback()` in a `catch (...)` that rethrows). Inside it, every query goes through the transaction, never `dbClient()`: the pool has one connection (`config.json`), which the transaction holds, so a query on `dbClient()` waits forever. Helpers take a `DbClientPtr` so they work with both.
+- Checking that the parent trip exists on a write: a single `INSERT` relies on its foreign key (catch `isForeignKeyViolation` → `NotFoundError("trip not found")`); a write inside a transaction checks explicitly first (`shared::existsByPrimaryKey<Trips>`).
 - Schema changes go in a new `db/migrations/NNNN_description.sql`; the server applies pending migrations on startup (`SqliteMigrator`). Never edit a migration that has already been applied. Foreign keys are enforced (`shared/db/SqlitePragmas.h`): declare relations with `REFERENCES` and an explicit `ON DELETE`. New per-connection SQLite settings go in `sqliteConnectionPragmas()`, never only in `config.json`.
 
 ### Controllers
 
-- Named `<Feature>Controller`, routes under `/api/v1/<feature>`. The only exception is `HealthController` (`/health`, `/health/ready`).
+- Named `<Feature>Controller`, routes under `/api/v1/<feature>`. What belongs to a trip is nested under it: `/api/v1/trips/{tripId}/<feature>` and `/api/v1/trips/{tripId}/<feature>/{<entity>Id}`. The only exception is `HealthController` (`/health`, `/health/ready`).
+- Nested resources are always looked up within their trip (`WHERE id = ? AND trip_id = ?`): one from another trip is not found. Listing or creating under an unknown trip is `NotFoundError("trip not found")`; a single item of an unknown trip is `"<entity> not found"`, with no extra query to tell the cases apart (README, Conventions).
 - A new external dependency the server needs (another database, a third-party API) gets its own check in the `health` feature and is reported by `/health/ready`.
 - Error body: `{ "error": { "code": "...", "message": "..." } }`. Build it with `makeErrorResponse` (`src/api/ErrorResponses.h`); errors Drogon generates itself are converted there too.
 - Every response gets an `X-Request-Id` and one JSON access log line (`src/api/logging/RequestLogging.cc`). Do not add per-request logging in controllers; when logging an error for a request, include `requestIdOf(request)`.
 - List endpoints use keyset (cursor) pagination with the shared pieces, never feature copies: `api::PageQuery::fromRequest` → use case taking `shared::PageRequest` → repository `findPage(limit, after)` returning `shared::Page<T>` (built on `shared::findKeysetPage`, `src/shared/db/KeysetPage.h`) → `api::PageJson::toJson(page, "<items>", ...)`. Order by a timestamp plus the id so the order is total, and back it with an index.
-- Editable resources use optimistic concurrency (docs/adr/0008): `version` and `updated_at` columns, `version` and `updatedAt` in the JSON, `api::makeVersionedResponse` (`src/api/Responses.h`, sets the ETag) on single-resource responses, and `api::ETag::expectedVersion(request)` passed as `expectedVersion` to the use case and repository, which check it in the same SQL statement as the write and throw `shared::VersionConflictError` (412). Repositories use the helpers in `src/shared/db/VersionedRows.h` (`findByPrimaryKeyOrNull`, `throwIfVersionConflict`, `deleteVersioned`) instead of copies.
+- Editable resources use optimistic concurrency (docs/adr/0008): `version` and `updated_at` columns, `version` and `updatedAt` in the JSON, `api::makeVersionedResponse` (`src/api/Responses.h`, sets the ETag) on single-resource responses, and `api::ETag::expectedVersion(request)` passed as `expectedVersion` to the use case and repository, which check it in the same SQL statement as the write and throw `shared::VersionConflictError` (412). Repositories use the helpers in `src/shared/db/VersionedRows.h` (`findByPrimaryKeyOrNull`, `existsByPrimaryKey`, `throwIfVersionConflict`, `deleteVersioned`, `versionConflict`) instead of copies; nested resources pass a `shared::ParentScope` with their `trip_id` column (`Model::Cols::_trip_id`).
 - `POST` routes that create something wrap their handler in `idempotentRequests_->handle(request, ...)` (`api::IdempotentRequests`, docs/adr/0009), received through the controller constructor.
 - DTOs (`<Feature>Dto`) only convert request and response bodies; query parameters and pagination are not their job.
 - Validators live in `domain/validators/`, not in `domain/models/`.
@@ -76,6 +81,7 @@
 ## Build workflow
 
 - Presets in `CMakePresets.json` (`dev`, `sanitize`, `coverage`, `release`), each in `build/<preset>/`. Configure: `cmake --preset dev` · Build: `cmake --build --preset dev` · Tests: `ctest --preset dev` (or `./build/dev/test/tripsplit_test`)
+- Test files are found by a glob at configure time: after adding one, run `cmake --preset dev` again or `ctest` will not list its tests.
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
 - API tests (server running): `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`
 - Format: `./format.sh` · Check only (CI): `./format.sh --check`.

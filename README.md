@@ -194,7 +194,8 @@ keys, unique values).
 
 Each feature lives in `src/features/<feature>/` and is split into three layers:
 
-- `domain`: models, validators, repository interfaces and use cases. Pure C++, no Drogon includes.
+- `domain`: models, validators, repository interfaces, use cases and services (domain logic several use cases share,
+  such as `ExpenseSplitter`). Pure C++, no Drogon includes.
 - `data`: `Sqlite*Repository` implementations and mappers on top of the Drogon ORM.
 - `api`: controllers and DTOs that translate between JSON and the domain.
 
@@ -205,22 +206,23 @@ src/
 ├── app/                 configuration, dependency wiring, build info
 ├── api/                 HTTP pieces every controller uses
 │   ├── ErrorResponses     standard error body, Drogon's own errors
-│   ├── ExceptionHandler   domain exceptions → HTTP status codes
+│   ├── ExceptionHandler   domain error codes → HTTP status codes (one table)
 │   ├── RequestBody        requireJsonBody: the request body as JSON, or 400
 │   ├── Responses          makeVersionedResponse (body + ETag), makeNoContentResponse (204)
 │   ├── concurrency/       ETag: version ↔ ETag / If-Match
 │   ├── idempotency/       IdempotentRequests: Idempotency-Key on POST
-│   ├── json/              JsonFields: requireObject, requireString, requireDate for DTOs
+│   ├── json/              JsonFields: requireObject, requireString, requireDate, ... for DTOs
 │   ├── logging/           RequestLogging: X-Request-Id and one JSON log line per request
 │   └── pagination/        PageQuery (?limit=&cursor=), PageJson ({ items, nextCursor }), CursorCodec
 ├── shared/              helpers with no HTTP
 │   ├── db/                SqliteMigrator, SqlitePragmas, and the Sqlite*Repository helpers: KeysetPage
-│   │                      (findPage), VersionedRows (find by id, versioned delete, 412 check), StoredValues
+│   │                      (findPage), VersionedRows (find or check by id, within a trip for nested resources;
+│   │                      versioned delete, 412 check), SqliteErrors (broken UNIQUE / FOREIGN KEY), StoredValues
 │   ├── errors/            DomainError, ValidationError, NotFoundError, ConflictError, VersionConflictError
 │   ├── idempotency/       IdempotencyStore and its SQLite implementation
 │   ├── ids/               IdGenerator, UuidV7Generator: time-ordered ids for new entities
 │   ├── pagination/        Cursor, Page<T>, PageRequest (limit rules)
-│   ├── text/              trim, characterCount
+│   ├── text/              trim, toLowerAscii, toUpperAscii, characterCount
 │   ├── time/              date and timestamp formats, Clock (SystemClock in the server)
 │   └── validation/        requireText: required text with a maximum length
 └── features/<feature>/  domain, data and api of each feature
@@ -355,7 +357,11 @@ hurl/
 - A participant belongs to one trip and is deleted with it. Its `email` is optional (missing, `null` or blank means
   none). When given, it is trimmed and stored in lowercase, has at most 254 characters, must look like an address
   (`name@domain.tld`) and must be unique within the trip: another participant of the trip with the same email is
-  `409 conflict`. A participant of another trip, or a request for an unknown trip, is `404 not_found`.
+  `409 conflict`.
+- Everything under `/api/v1/trips/{tripId}/` belongs to that trip: asking for it through another trip, or through a
+  trip that does not exist, is `404 not_found`. Listing or creating under an unknown trip says `trip not found`; a
+  single item (`GET`, `PUT`, `DELETE` of `.../participants/{participantId}` or `.../expenses/{expenseId}`) says
+  `participant not found` or `expense not found` either way, without a second query to tell the two cases apart.
 - A participant named by an expense (as payer or in its shares) cannot be removed: `409 conflict`. Change or delete
   those expenses first. Deleting the trip deletes everything in it.
 - Money is an integer number of cents (`amountCents`, 1 to 10^12), never a decimal; `currencyCode` is a 3-letter

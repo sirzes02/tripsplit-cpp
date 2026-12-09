@@ -31,21 +31,13 @@ using tripsplit::shared::UuidV7Generator;
 using tripsplit::shared::VersionConflictError;
 using tripsplit::testsupport::clearTable;
 using tripsplit::testsupport::FixedClock;
+using tripsplit::testsupport::insertParticipant;
+using tripsplit::testsupport::insertTrip;
+using tripsplit::testsupport::kNow;
 using tripsplit::testsupport::kTestDbClientName;
 using tripsplit::testsupport::testDbClient;
 
 constexpr auto kOtherTripId = "trip-2";
-
-// 2027-01-01T09:30:00Z
-const std::chrono::sys_seconds kNow =
-    std::chrono::sys_days{std::chrono::year{2027} / 1 / 1} + std::chrono::hours{9} + std::chrono::minutes{30};
-
-void insertTrip(const std::string& tripId) {
-    testDbClient()->execSqlSync("INSERT INTO trips (id, name, destination, start_date, end_date, created_at, "
-                                "updated_at) VALUES (?, 'Trip', 'Somewhere', '2027-01-10', '2027-01-15', "
-                                "'2026-01-01T10:00:00Z', '2026-01-01T10:00:00Z')",
-                                tripId);
-}
 
 // Starts each test with two empty trips. Deleting the trips also deletes their participants (ON DELETE CASCADE).
 SqliteParticipantRepository makeRepository(std::shared_ptr<FixedClock> clock = std::make_shared<FixedClock>(kNow)) {
@@ -53,13 +45,6 @@ SqliteParticipantRepository makeRepository(std::shared_ptr<FixedClock> clock = s
     insertTrip(kTripId);
     insertTrip(kOtherTripId);
     return SqliteParticipantRepository(std::move(clock), std::make_shared<UuidV7Generator>(), kTestDbClientName);
-}
-
-// Inserts a row with a fixed created_at, to test ordering without depending on the clock.
-void insertParticipant(const std::string& participantId, const std::string& tripId, const std::string& createdAt) {
-    testDbClient()->execSqlSync("INSERT INTO participants (id, trip_id, name, created_at, updated_at) "
-                                "VALUES (?, ?, 'Participant', ?, ?)",
-                                participantId, tripId, createdAt, createdAt);
 }
 
 NewParticipant makeChanges() {

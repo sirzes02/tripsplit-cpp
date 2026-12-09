@@ -13,21 +13,22 @@
 
 #include <drogon/HttpAppFramework.h>
 
+#include "Expenses.h"
+#include "Trips.h"
 #include "features/expenses/data/mappers/ExpenseMapper.h"
 #include "features/expenses/domain/models/Expense.h"
 #include "features/expenses/domain/models/ExpenseShare.h"
 #include "features/expenses/domain/models/NewExpense.h"
 #include "shared/db/KeysetPage.h"
+#include "shared/db/VersionedRows.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
-#include "shared/errors/VersionConflictError.h"
 #include "shared/ids/IdGenerator.h"
 #include "shared/json/JsonText.h"
 #include "shared/pagination/Cursor.h"
 #include "shared/pagination/Page.h"
 #include "shared/time/Clock.h"
 #include "shared/time/DateFormat.h"
-#include <Expenses.h>
 
 // An expense and its shares are written in one transaction, so they are stored together or not at all. Inside a
 // transaction every query goes through it, never through dbClient(): the pool has one connection (config.json), which
@@ -40,9 +41,16 @@ namespace tripsplit::expenses {
 namespace {
 
 using Expenses = drogon_model::sqlite3::Expenses;
+using Trips = drogon_model::sqlite3::Trips;
 using SharesByExpenseId = std::map<std::string, std::vector<ExpenseShare>>;
 
-constexpr auto kVersionConflictMessage = "expense was changed by someone else: get it again and retry";
+// Starts the messages of version conflicts: "expense was changed by someone else: ..."
+constexpr auto kEntityName = "expense";
+
+// Lookups, updates and deletes see only the expenses of the trip in the URL
+shared::ParentScope inTrip(std::string tripId) {
+    return shared::ParentScope{.column = Expenses::Cols::_trip_id, .value = std::move(tripId)};
+}
 
 // ["a","b"] for `IN (SELECT value FROM json_each(?))`: a list of any length in one bound parameter, no SQL built
 // from request values.
@@ -57,9 +65,7 @@ template <typename Strings> std::string toJsonArray(const Strings& values) {
 }
 
 drogon::Task<> requireTrip(drogon::orm::DbClientPtr client, std::string tripId) {
-    const auto result = co_await client->execSqlCoro("SELECT 1 FROM trips WHERE id = ?", tripId);
-
-    if (result.empty()) {
+    if (!co_await shared::existsByPrimaryKey<Trips>(std::move(client), std::move(tripId))) {
         throw shared::NotFoundError("trip not found");
     }
 }
@@ -106,12 +112,6 @@ drogon::Task<SharesByExpenseId> findShares(drogon::orm::DbClientPtr client, std:
     co_return shares;
 }
 
-drogon::Task<bool> expenseExists(drogon::orm::DbClientPtr client, std::string tripId, std::string expenseId) {
-    const auto result =
-        co_await client->execSqlCoro("SELECT 1 FROM expenses WHERE id = ? AND trip_id = ?", expenseId, tripId);
-    co_return !result.empty();
-}
-
 } // namespace
 
 SqliteExpenseRepository::SqliteExpenseRepository(std::shared_ptr<const shared::Clock> clock,
@@ -154,8 +154,7 @@ drogon::Task<Expense> SqliteExpenseRepository::create(std::string tripId, NewExp
 }
 
 drogon::Task<bool> SqliteExpenseRepository::tripExists(std::string tripId) {
-    const auto result = co_await dbClient()->execSqlCoro("SELECT 1 FROM trips WHERE id = ?", tripId);
-    co_return !result.empty();
+    co_return co_await shared::existsByPrimaryKey<Trips>(dbClient(), std::move(tripId));
 }
 
 drogon::Task<shared::Page<Expense>> SqliteExpenseRepository::findPage(std::string tripId, std::size_t limit,
@@ -213,7 +212,7 @@ drogon::Task<std::optional<Expense>> SqliteExpenseRepository::update(std::string
 
     try {
         // Inside the transaction nothing changes between these checks and the writes
-        if (!co_await expenseExists(transaction, tripId, expenseId)) {
+        if (!co_await shared::existsByPrimaryKey<Expenses>(transaction, expenseId, inTrip(tripId))) {
             transaction->rollback();
             co_return std::nullopt;
         }
@@ -231,7 +230,7 @@ drogon::Task<std::optional<Expense>> SqliteExpenseRepository::update(std::string
 
         // The expense exists, so only its version can have kept the UPDATE from matching
         if (result.empty()) {
-            throw shared::VersionConflictError(kVersionConflictMessage);
+            throw shared::versionConflict(kEntityName);
         }
 
         // The shares are replaced whole: simpler than working out which ones changed, and there are few
@@ -248,20 +247,8 @@ drogon::Task<std::optional<Expense>> SqliteExpenseRepository::update(std::string
 drogon::Task<bool> SqliteExpenseRepository::remove(std::string tripId, std::string expenseId,
                                                    std::optional<std::int64_t> expectedVersion) {
     // expense_shares go with it (ON DELETE CASCADE), in the same statement
-    const auto result = co_await dbClient()->execSqlCoro(
-        "DELETE FROM expenses WHERE id = ? AND trip_id = ? AND (? IS NULL OR version = ?)", expenseId, tripId,
-        expectedVersion, expectedVersion);
-
-    if (result.affectedRows() == 0) {
-        // Still there after a delete that matched nothing: the version was different
-        if (co_await expenseExists(dbClient(), std::move(tripId), std::move(expenseId))) {
-            throw shared::VersionConflictError(kVersionConflictMessage);
-        }
-
-        co_return false;
-    }
-
-    co_return true;
+    co_return co_await shared::deleteVersioned<Expenses>(dbClient(), std::move(expenseId), expectedVersion, kEntityName,
+                                                         inTrip(std::move(tripId)));
 }
 
 // Resolved on each call: Drogon creates its DB clients inside app().run(), after the repository is built.

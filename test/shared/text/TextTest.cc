@@ -5,6 +5,8 @@
 namespace {
 
 using tripsplit::shared::characterCount;
+using tripsplit::shared::toLowerAscii;
+using tripsplit::shared::toUpperAscii;
 using tripsplit::shared::trim;
 
 } // namespace
@@ -22,6 +24,21 @@ DROGON_TEST(TrimKeepsInnerWhitespace) {
 DROGON_TEST(TrimReturnsEmptyForBlankText) {
     CHECK(trim("   ").empty());
     CHECK(trim("").empty());
+}
+
+// toLowerAscii, toUpperAscii
+
+DROGON_TEST(ToLowerAsciiLowersAsciiLetters) {
+    CHECK(toLowerAscii("Ana@Example.COM") == "ana@example.com");
+}
+
+DROGON_TEST(ToUpperAsciiRaisesAsciiLetters) {
+    CHECK(toUpperAscii("cop") == "COP");
+}
+
+DROGON_TEST(AsciiCaseLeavesOtherBytesAlone) {
+    CHECK(toLowerAscii("BOGOTÁ 2027") == "bogotÁ 2027");
+    CHECK(toUpperAscii("bogotá-1") == "BOGOTá-1");
 }
 
 // characterCount

@@ -10,6 +10,7 @@
 #include <json/value.h>
 
 #include "shared/errors/ConflictError.h"
+#include "shared/errors/DomainError.h"
 #include "shared/errors/NotFoundError.h"
 #include "shared/errors/ValidationError.h"
 #include "shared/errors/VersionConflictError.h"
@@ -77,4 +78,11 @@ DROGON_TEST(ExceptionHandlerHidesUnexpectedErrors) {
     CHECK(error.code == "internal_error");
     CHECK(error.message == "something went wrong");
     CHECK(error.message.find("secret") == std::string::npos); // database details are only logged
+}
+
+DROGON_TEST(ExceptionHandlerHidesDomainErrorsWithUnknownCode) {
+    const auto error = handle(tripsplit::shared::DomainError("not_mapped", "a code missing from the status table"));
+
+    CHECK(error.status == drogon::k500InternalServerError);
+    CHECK(error.code == "internal_error");
 }
