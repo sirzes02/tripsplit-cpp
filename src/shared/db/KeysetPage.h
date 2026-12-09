@@ -24,10 +24,13 @@ namespace tripsplit::shared {
 // when more rows follow.
 //
 // Model is a generated ORM class with created_at and id columns (back them with an index); toDomain converts one row
-// into an item with `createdAt` and `id`, usually the feature's Mapper::toDomain.
+// into an item with `createdAt` and `id`, usually the feature's Mapper::toDomain. scope limits the rows to page
+// through, such as the participants of one trip (put its columns first in the index); without it the whole table is
+// paged.
 template <typename Model, typename ToDomain>
 drogon::Task<Page<std::invoke_result_t<ToDomain, const Model&>>>
-findKeysetPage(drogon::orm::DbClientPtr client, std::size_t limit, std::optional<Cursor> after, ToDomain toDomain) {
+findKeysetPage(drogon::orm::DbClientPtr client, std::size_t limit, std::optional<Cursor> after, ToDomain toDomain,
+               std::optional<drogon::orm::Criteria> scope = std::nullopt) {
     using drogon::orm::CompareOperator;
     using drogon::orm::Criteria;
     using Item = std::invoke_result_t<ToDomain, const Model&>;
@@ -46,7 +49,9 @@ findKeysetPage(drogon::orm::DbClientPtr client, std::size_t limit, std::optional
         const Criteria afterCursor = Criteria(Model::Cols::_created_at, CompareOperator::LT, createdAt) ||
                                      (Criteria(Model::Cols::_created_at, CompareOperator::EQ, createdAt) &&
                                       Criteria(Model::Cols::_id, CompareOperator::LT, after->id));
-        models = co_await mapper.findBy(afterCursor);
+        models = co_await mapper.findBy(scope ? *scope && afterCursor : afterCursor);
+    } else if (scope) {
+        models = co_await mapper.findBy(*scope);
     } else {
         models = co_await mapper.findAll();
     }

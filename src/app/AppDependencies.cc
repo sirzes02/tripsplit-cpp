@@ -5,8 +5,8 @@
 
 #include "features/health/data/checks/SqliteDatabaseCheck.h"
 #include "features/health/domain/usecases/CheckReadinessUseCase.h"
+#include "features/participants/data/repositories/SqliteParticipantRepository.h"
 #include "features/trips/data/repositories/SqliteTripRepository.h"
-#include "features/users/data/repositories/SqliteUserRepository.h"
 #include "shared/idempotency/SqliteIdempotencyStore.h"
 #include "shared/ids/UuidV7Generator.h"
 #include "shared/time/SystemClock.h"
@@ -26,7 +26,7 @@ AppDependencies::AppDependencies()
       idempotentRequests_(std::make_shared<api::IdempotentRequests>(idempotencyStore_)),
 
       tripUseCases_(std::make_shared<trips::SqliteTripRepository>(clock_, idGenerator_)),
-      userUseCases_(std::make_shared<users::SqliteUserRepository>(clock_, idGenerator_)),
+      participantUseCases_(std::make_shared<participants::SqliteParticipantRepository>(clock_, idGenerator_)),
 
       databaseCheck_(std::make_shared<health::SqliteDatabaseCheck>()),
       checkReadinessUseCase_(std::make_shared<health::CheckReadinessUseCase>(databaseCheck_)) {}

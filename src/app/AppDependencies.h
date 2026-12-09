@@ -5,8 +5,8 @@
 #include "api/idempotency/IdempotentRequests.h"
 #include "features/health/domain/checks/DatabaseCheck.h"
 #include "features/health/domain/usecases/CheckReadinessUseCase.h"
+#include "features/participants/domain/usecases/ParticipantUseCases.h"
 #include "features/trips/domain/usecases/TripUseCases.h"
-#include "features/users/domain/usecases/UserUseCases.h"
 #include "shared/idempotency/IdempotencyStore.h"
 #include "shared/ids/IdGenerator.h"
 #include "shared/time/Clock.h"
@@ -19,7 +19,7 @@ public:
     AppDependencies();
 
     [[nodiscard]] const trips::TripUseCases& tripUseCases() const { return tripUseCases_; }
-    [[nodiscard]] const users::UserUseCases& userUseCases() const { return userUseCases_; }
+    [[nodiscard]] const participants::ParticipantUseCases& participantUseCases() const { return participantUseCases_; }
 
     [[nodiscard]] std::shared_ptr<api::IdempotentRequests> idempotentRequests() const { return idempotentRequests_; }
     [[nodiscard]] std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase() const {
@@ -34,7 +34,7 @@ private:
     std::shared_ptr<api::IdempotentRequests> idempotentRequests_;
 
     trips::TripUseCases tripUseCases_;
-    users::UserUseCases userUseCases_;
+    participants::ParticipantUseCases participantUseCases_;
 
     std::shared_ptr<health::DatabaseCheck> databaseCheck_;
     std::shared_ptr<health::CheckReadinessUseCase> checkReadinessUseCase_;

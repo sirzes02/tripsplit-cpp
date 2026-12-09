@@ -57,7 +57,7 @@ DROGON_TEST(ExceptionHandlerMapsNotFoundErrorTo404) {
 }
 
 DROGON_TEST(ExceptionHandlerMapsConflictErrorTo409) {
-    const auto error = handle(tripsplit::shared::ConflictError("email is already used by another user"));
+    const auto error = handle(tripsplit::shared::ConflictError("email is already used by another participant"));
 
     CHECK(error.status == drogon::k409Conflict);
     CHECK(error.code == "conflict");

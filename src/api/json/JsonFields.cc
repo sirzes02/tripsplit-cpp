@@ -1,6 +1,7 @@
 #include "api/json/JsonFields.h"
 
 #include <chrono>
+#include <optional>
 #include <string>
 
 #include "shared/errors/ValidationError.h"
@@ -22,6 +23,14 @@ std::string requireString(const Json::Value& json, const std::string& field) {
     }
 
     return value.asString();
+}
+
+std::optional<std::string> optionalString(const Json::Value& json, const std::string& field) {
+    if (!json.isMember(field) || json[field].isNull()) {
+        return std::nullopt;
+    }
+
+    return requireString(json, field);
 }
 
 std::chrono::year_month_day requireDate(const Json::Value& json, const std::string& field) {
