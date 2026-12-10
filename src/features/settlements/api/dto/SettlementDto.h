@@ -2,6 +2,7 @@
 
 #include <json/value.h>
 
+#include "api/openapi/Schema.h"
 #include "features/settlements/domain/models/NewSettlement.h"
 #include "features/settlements/domain/models/Settlement.h"
 
@@ -13,6 +14,12 @@ struct SettlementDto {
     [[nodiscard]] static NewSettlement fromJson(const Json::Value& json);
     // note is null when the settlement has none.
     [[nodiscard]] static Json::Value toJson(const Settlement& settlement);
+
+    // OpenAPI schemas of the bodies (docs/openapi.json, api::openapi::DocumentedInputDto): Settlement is what toJson
+    // writes, SettlementInput what fromJson reads. SettlementDtoTest checks them against both.
+    static constexpr auto kSchemaName = "Settlement";
+    [[nodiscard]] static api::openapi::Schema schema();
+    [[nodiscard]] static api::openapi::Schema inputSchema();
 };
 
 } // namespace tripsplit::settlements

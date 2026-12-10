@@ -51,8 +51,10 @@ CI runs the tests and API tests with the `sanitize` preset (ASan + UBSan) and wi
 minimum in `scripts/coverage.sh` (README, Coverage). Every CI build turns warnings into errors: to see the same locally,
 configure with `cmake --preset dev -DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`.
 
-A change to a route updates its requests in `hurl/<feature>/` and the README's endpoint list in the same change. A
-change to how the project is built gets an ADR (`docs/adr/template.md`).
+A change to a route updates its requests in `hurl/<feature>/`, its `documentation()` in the controller and, for its
+bodies, the DTO's `schema()` / `inputSchema()` (named by type: `body<TripDto>()`); then `./scripts/openapi.sh` rewrites `docs/openapi.json`, which you
+commit with the change (ctest fails until you do). A change to how the project is built gets an ADR
+(`docs/adr/template.md`).
 
 ## Formatting
 

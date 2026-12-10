@@ -37,3 +37,28 @@ DROGON_TEST(JsonTextRejectsInvalidJson) {
     CHECK(!parseJson("{this is not json").has_value());
     CHECK(!parseJson("").has_value());
 }
+
+DROGON_TEST(JsonTextWritesPrettyJsonWithTwoSpacesAndFinalNewline) {
+    Json::Value json;
+    json["name"] = "Bogotá";
+    json["tags"].append(1);
+    json["tags"].append(Json::Value(Json::objectValue));
+    json["empty"] = Json::Value(Json::arrayValue);
+
+    CHECK(tripsplit::shared::toPrettyJson(json) == "{\n"
+                                                   "  \"empty\": [],\n"
+                                                   "  \"name\": \"Bogotá\",\n"
+                                                   "  \"tags\": [\n"
+                                                   "    1,\n"
+                                                   "    {}\n"
+                                                   "  ]\n"
+                                                   "}\n");
+}
+
+DROGON_TEST(JsonTextPrettyJsonParsesBackToTheSameValue) {
+    Json::Value json;
+    json["a"]["b"] = "quote \" and \\ backslash";
+    json["n"] = Json::Value(Json::nullValue);
+
+    CHECK(tripsplit::shared::parseJson(tripsplit::shared::toPrettyJson(json)) == json);
+}

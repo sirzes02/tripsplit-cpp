@@ -5,6 +5,7 @@
 
 #include "shared/errors/ValidationError.h"
 #include "support/ExpenseTestData.h"
+#include "support/SchemaCheck.h"
 
 namespace {
 
@@ -14,6 +15,9 @@ using tripsplit::expenses::testdata::kLuisId;
 using tripsplit::expenses::testdata::kOccurredAt;
 using tripsplit::expenses::testdata::makeExpense;
 using tripsplit::shared::ValidationError;
+using tripsplit::testsupport::inputSchemaProblems;
+using tripsplit::testsupport::noProblems;
+using tripsplit::testsupport::schemaProblems;
 
 // A valid body: Ana paid 10.01 COP and owes all of it
 Json::Value makeJson() {
@@ -136,4 +140,15 @@ DROGON_TEST(ExpenseDtoToJsonWritesSharesInOrder) {
     CHECK(shares[0]["amountOwedCents"].asInt64() == 501);
     CHECK(shares[1]["participantId"].asString() == kLuisId);
     CHECK(shares[1]["amountOwedCents"].asInt64() == 500);
+}
+
+// OpenAPI schemas (docs/openapi.json)
+
+DROGON_TEST(ExpenseDtoToJsonFitsItsSchema) {
+    CHECK(noProblems(schemaProblems(ExpenseDto::schema().json(), ExpenseDto::toJson(makeExpense("expense-1")))));
+}
+
+DROGON_TEST(ExpenseDtoInputSchemaMatchesFromJson) {
+    CHECK(noProblems(inputSchemaProblems(ExpenseDto::inputSchema().json(), makeJson(),
+                                         [](const Json::Value& json) { return ExpenseDto::fromJson(json); })));
 }

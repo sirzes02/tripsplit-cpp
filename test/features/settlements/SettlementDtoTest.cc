@@ -1,9 +1,12 @@
 #include "features/settlements/api/dto/SettlementDto.h"
 
+#include <optional>
+
 #include <drogon/drogon_test.h>
 #include <json/value.h>
 
 #include "shared/errors/ValidationError.h"
+#include "support/SchemaCheck.h"
 #include "support/SettlementTestData.h"
 
 namespace {
@@ -14,6 +17,9 @@ using tripsplit::settlements::testdata::kLuisId;
 using tripsplit::settlements::testdata::kPaidAt;
 using tripsplit::settlements::testdata::makeSettlement;
 using tripsplit::shared::ValidationError;
+using tripsplit::testsupport::inputSchemaProblems;
+using tripsplit::testsupport::noProblems;
+using tripsplit::testsupport::schemaProblems;
 
 // A valid body: Luis paid Ana 50.00 COP
 Json::Value makeJson() {
@@ -112,4 +118,19 @@ DROGON_TEST(SettlementDtoToJsonWritesMissingNoteAsNull) {
 
     CHECK(json.isMember("note"));
     CHECK(json["note"].isNull());
+}
+
+// OpenAPI schemas (docs/openapi.json)
+
+DROGON_TEST(SettlementDtoToJsonFitsItsSchema) {
+    auto settlement = makeSettlement("settlement-1");
+    CHECK(noProblems(schemaProblems(SettlementDto::schema().json(), SettlementDto::toJson(settlement))));
+
+    settlement.note = std::nullopt;
+    CHECK(noProblems(schemaProblems(SettlementDto::schema().json(), SettlementDto::toJson(settlement))));
+}
+
+DROGON_TEST(SettlementDtoInputSchemaMatchesFromJson) {
+    CHECK(noProblems(inputSchemaProblems(SettlementDto::inputSchema().json(), makeJson(),
+                                         [](const Json::Value& json) { return SettlementDto::fromJson(json); })));
 }

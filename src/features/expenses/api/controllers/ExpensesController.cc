@@ -66,4 +66,42 @@ drogon::Task<drogon::HttpResponsePtr> ExpensesController::remove(drogon::HttpReq
     co_return api::makeNoContentResponse();
 }
 
+api::openapi::Tag ExpensesController::documentation() {
+    using api::openapi::Operation;
+    using api::openapi::Schema;
+    const std::string expenses = "/api/v1/trips/{tripId}/expenses";
+    const std::string expense = expenses + "/{expenseId}";
+
+    return {
+        .name = "Expenses",
+        .description = "What participants paid for the trip, and how it is split between them",
+        .operations =
+            {
+                Operation::get("listExpenses", expenses, "List the expenses of a trip")
+                    .returnsPage<ExpenseDto>("expenses", "Expenses, newest first")
+                    .fails({drogon::k404NotFound}),
+                Operation::post("createExpense", expenses, "Record an expense")
+                    .body<ExpenseDto>()
+                    .returns<ExpenseDto>(drogon::k201Created, "The new expense")
+                    .versioned()
+                    .idempotent()
+                    .fails({drogon::k404NotFound}),
+                Operation::get("getExpense", expense, "Get an expense")
+                    .returns<ExpenseDto>(drogon::k200OK, "The expense")
+                    .versioned()
+                    .fails({drogon::k404NotFound}),
+                Operation::put("updateExpense", expense, "Replace an expense")
+                    .body<ExpenseDto>()
+                    .returns<ExpenseDto>(drogon::k200OK, "The expense as it is now")
+                    .versioned()
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+                Operation::del("deleteExpense", expense, "Delete an expense")
+                    .returnsNothing("Deleted")
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+            },
+    };
+}
+
 } // namespace tripsplit::expenses

@@ -14,7 +14,7 @@
 - C++20 + Drogon. SQLite through the Drogon ORM.
 - Each feature has three layers: `domain` (pure C++; the only Drogon include allowed is `<drogon/utils/coroutine.h>` for `drogon::Task`), `data` (ORM, repository implementations) and `api` (controllers, DTOs). Domain logic that is neither validation nor a use case, such as `ExpenseSplitter`, goes in `domain/services/`.
 - Controllers stay thin: parse the request, call a use case, map the result to a JSON response. No business logic or SQL in controllers.
-- `AppDependencies` (`src/app/`) builds repositories and use cases. `main.cc` creates controllers from it and registers them with `drogon::app().registerController(...)`.
+- `AppDependencies` (`src/app/`) builds repositories and use cases. `main.cc` creates controllers from it and registers them with `app::ApiControllers::add<Controller>(...)`, never `drogon::app().registerController` directly (it also documents them, docs/adr/0014).
 - Controllers use `drogon::HttpController<T, false>` and receive their feature's use cases through their constructor, grouped in a `<Feature>UseCases` struct (`domain/usecases/TripUseCases.h`) that holds them by value; never pass `AppDependencies` into a controller.
 - Repositories stay behind domain interfaces.
 - Use coroutines for async work (`drogon::Task<>`, `co_await`, `CoroMapper`). No new callback-style handlers and no synchronous DB calls on the event loop.
@@ -69,7 +69,7 @@
 
 ### Controllers
 
-- Named `<Feature>Controller`, routes under `/api/v1/<feature>`. What belongs to a trip is nested under it: `/api/v1/trips/{tripId}/<feature>` and `/api/v1/trips/{tripId}/<feature>/{<entity>Id}`. The only exception is `HealthController` (`/health`, `/health/ready`).
+- Named `<Feature>Controller`, routes under `/api/v1/<feature>`. What belongs to a trip is nested under it: `/api/v1/trips/{tripId}/<feature>` and `/api/v1/trips/{tripId}/<feature>/{<entity>Id}`. The only exceptions are `HealthController` (`/health`, `/health/ready`) and `DocsController` (`/openapi.json`, `/docs`).
 - Nested resources are always looked up within their trip (`WHERE id = ? AND trip_id = ?`): one from another trip is not found. Listing or creating under an unknown trip is `NotFoundError("trip not found")`; a single item of an unknown trip is `"<entity> not found"`, with no extra query to tell the cases apart (README, Conventions).
 - A new external dependency the server needs (another database, a third-party API) gets its own check in the `health` feature and is reported by `/health/ready`.
 - Error body: `{ "error": { "code": "...", "message": "..." } }`. Build it with `makeErrorResponse` (`src/api/ErrorResponses.h`); errors Drogon generates itself are converted there too.
@@ -80,6 +80,7 @@
 - DTOs (`<Feature>Dto`) only convert request and response bodies; query parameters and pagination are not their job.
 - Validators live in `domain/validators/`, not in `domain/models/`.
 - Every route is documented and tested in `hurl/<feature>/` (happy path in `crud.hurl`, errors in `errors.hurl`). Add or update those requests in the same change as the route.
+- OpenAPI is generated from the code (docs/adr/0014): every route has an `api::openapi::Operation` in its controller's static `documentation()` (next to `METHOD_LIST`; the server refuses to start otherwise), every DTO has `kSchemaName`, `schema()` and (if it reads a body) `inputSchema()` with limits from the validators' constants, checked by its DTO test with `testsupport::schemaProblems` / `inputSchemaProblems`. Operations name DTOs by type (`body<Dto>()`, `returns<Dto>(...)`, `returnsPage<Dto>(...)`), never by schema name; `Schema::ref` and inline schemas are only for bodies without a DTO. Extra query parameters use `Operation::query`. No base class for controllers or DTOs: the `DocumentedController` / `DocumentedDto` concepts check them. Never edit `docs/openapi.json`: run `./scripts/openapi.sh` (ctest's `api/openapi_up_to_date` fails until you do).
 
 ## Build workflow
 

@@ -57,4 +57,40 @@ drogon::Task<drogon::HttpResponsePtr> TripsController::remove(drogon::HttpReques
     co_return api::makeNoContentResponse();
 }
 
+api::openapi::Tag TripsController::documentation() {
+    using api::openapi::Operation;
+    using api::openapi::Schema;
+    const std::string trips = "/api/v1/trips";
+    const std::string trip = trips + "/{tripId}";
+
+    return {
+        .name = "Trips",
+        .description = "A trip groups its participants, expenses and settlements",
+        .operations =
+            {
+                Operation::get("listTrips", trips, "List trips").returnsPage<TripDto>("trips", "Trips, newest first"),
+                Operation::post("createTrip", trips, "Create a trip")
+                    .body<TripDto>()
+                    .returns<TripDto>(drogon::k201Created, "The new trip")
+                    .versioned()
+                    .idempotent(),
+                Operation::get("getTrip", trip, "Get a trip")
+                    .returns<TripDto>(drogon::k200OK, "The trip")
+                    .versioned()
+                    .fails({drogon::k404NotFound}),
+                Operation::put("updateTrip", trip, "Replace a trip")
+                    .body<TripDto>()
+                    .returns<TripDto>(drogon::k200OK, "The trip as it is now")
+                    .versioned()
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+                Operation::del("deleteTrip", trip, "Delete a trip")
+                    .describe("Also deletes its participants, expenses and settlements.")
+                    .returnsNothing("Deleted")
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+            },
+    };
+}
+
 } // namespace tripsplit::trips

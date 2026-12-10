@@ -8,11 +8,15 @@
 
 #include "shared/errors/ValidationError.h"
 #include "shared/json/JsonText.h"
+#include "support/SchemaCheck.h"
 #include "support/TripTestData.h"
 
 namespace {
 
 using tripsplit::shared::ValidationError;
+using tripsplit::testsupport::inputSchemaProblems;
+using tripsplit::testsupport::noProblems;
+using tripsplit::testsupport::schemaProblems;
 using tripsplit::trips::TripDto;
 using tripsplit::trips::testdata::date;
 using tripsplit::trips::testdata::makeTrip;
@@ -101,4 +105,17 @@ DROGON_TEST(TripDtoToJsonWritesAllFields) {
     CHECK(json["createdAt"].asString() == "2026-12-08T07:01:55Z");
     CHECK(json["updatedAt"].asString() == "2026-12-08T08:01:55Z");
     CHECK(json["version"].asInt64() == 3);
+}
+
+// OpenAPI schemas (docs/openapi.json)
+
+DROGON_TEST(TripDtoToJsonFitsItsSchema) {
+    CHECK(noProblems(schemaProblems(TripDto::schema().json(), TripDto::toJson(makeTrip("trip-1")))));
+}
+
+DROGON_TEST(TripDtoInputSchemaMatchesFromJson) {
+    CHECK(noProblems(inputSchemaProblems(
+        TripDto::inputSchema().json(),
+        parseJson(R"({"name": "Japan", "destination": "Tokyo", "startDate": "2027-04-01", "endDate": "2027-04-10"})"),
+        [](const Json::Value& json) { return TripDto::fromJson(json); })));
 }

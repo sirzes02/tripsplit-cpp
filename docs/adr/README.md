@@ -18,6 +18,7 @@ explain *why* the code is the way it is, which the code itself cannot say.
 | [0011](0011-time-ordered-ids.md)           | Time-ordered ids (UUIDv7)                         | Accepted |
 | [0012](0012-money-and-expense-shares.md)   | Money in integer cents, splits in basis points    | Accepted |
 | [0013](0013-settlements-as-recorded-payments.md) | Settlements are recorded payments           | Accepted |
+| [0014](0014-openapi-generated-from-the-code.md)  | The OpenAPI document is generated from code | Accepted |
 
 ## Adding a decision
 

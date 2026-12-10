@@ -7,12 +7,25 @@
 
 #include "shared/errors/ValidationError.h"
 #include "support/ParticipantTestData.h"
+#include "support/SchemaCheck.h"
 
 namespace {
 
 using tripsplit::participants::ParticipantDto;
 using tripsplit::participants::testdata::makeParticipant;
 using tripsplit::shared::ValidationError;
+using tripsplit::testsupport::inputSchemaProblems;
+using tripsplit::testsupport::noProblems;
+using tripsplit::testsupport::schemaProblems;
+
+// A body with every field fromJson reads
+Json::Value participantJson() {
+    Json::Value json;
+    json["name"] = "Ana";
+    json["email"] = "ana@example.com";
+
+    return json;
+}
 
 } // namespace
 
@@ -72,4 +85,18 @@ DROGON_TEST(ParticipantDtoToJsonWritesNullEmail) {
 
     CHECK(json.isMember("email"));
     CHECK(json["email"].isNull());
+}
+
+// OpenAPI schemas (docs/openapi.json)
+
+DROGON_TEST(ParticipantDtoToJsonFitsItsSchema) {
+    CHECK(noProblems(
+        schemaProblems(ParticipantDto::schema().json(), ParticipantDto::toJson(makeParticipant("participant-1")))));
+    CHECK(noProblems(schemaProblems(ParticipantDto::schema().json(),
+                                    ParticipantDto::toJson(makeParticipant("participant-1", std::nullopt)))));
+}
+
+DROGON_TEST(ParticipantDtoInputSchemaMatchesFromJson) {
+    CHECK(noProblems(inputSchemaProblems(ParticipantDto::inputSchema().json(), participantJson(),
+                                         [](const Json::Value& json) { return ParticipantDto::fromJson(json); })));
 }

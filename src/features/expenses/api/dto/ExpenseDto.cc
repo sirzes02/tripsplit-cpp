@@ -1,8 +1,10 @@
 #include "features/expenses/api/dto/ExpenseDto.h"
 
 #include "api/json/JsonFields.h"
+#include "api/openapi/Fields.h"
 #include "features/expenses/domain/models/ExpenseShare.h"
 #include "features/expenses/domain/models/NewExpense.h"
+#include "features/expenses/domain/validators/ExpenseValidator.h"
 #include "shared/errors/ValidationError.h"
 #include "shared/time/DateFormat.h"
 
@@ -56,6 +58,56 @@ Json::Value ExpenseDto::toJson(const Expense& expense) {
     json["version"] = static_cast<Json::Int64>(expense.version);
 
     return json;
+}
+
+api::openapi::Schema ExpenseDto::schema() {
+    using api::openapi::Schema;
+    namespace fields = api::openapi::fields;
+
+    const auto share =
+        Schema::object("The part of the expense one participant owes")
+            .property("participantId", fields::id("Id of the participant who owes this part"))
+            .property("shareBasisPoints",
+                      Schema::integer("Share of the amount in basis points (2500 is 25 %)").minimum(1).maximum(10000))
+            .property("amountOwedCents", Schema::integer("What this participant owes, in cents; the server splits "
+                                                         "amountCents so the shares add up to it exactly")
+                                             .minimum(0));
+
+    return Schema::object("Something a participant paid for the trip, split between participants")
+        .property("id", fields::id("Id of the expense"))
+        .property("tripId", fields::id("Id of the trip"))
+        .property("description", fields::text("What was paid", ExpenseValidator::kMaxDescriptionLength))
+        .property("amountCents", fields::amountCents("What was paid"))
+        .property("currencyCode", fields::currencyCode())
+        .property("paidByParticipantId", fields::id("Id of the participant who paid"))
+        .property("occurredAt", fields::timestamp("When it was paid"))
+        .property("shares", Schema::array(share, "Who owes what").minItems(1).maxItems(ExpenseValidator::kMaxShares))
+        .property("createdAt", fields::timestamp("When it was created"))
+        .property("updatedAt", fields::timestamp("When it last changed"))
+        .property("version", fields::version());
+}
+
+api::openapi::Schema ExpenseDto::inputSchema() {
+    using api::openapi::Schema;
+    namespace fields = api::openapi::fields;
+
+    const auto share =
+        Schema::object("The part of the expense one participant owes")
+            .property("participantId", fields::id("Id of a participant of the trip, at most once per expense"))
+            .property("shareBasisPoints", Schema::integer("Share of the amount in basis points (2500 is 25 %); the "
+                                                          "shares of an expense add up to 10000")
+                                              .minimum(1)
+                                              .maximum(10000));
+
+    return Schema::object("A new expense, or every field of an expense when replacing it with PUT")
+        .property("description", fields::text("What was paid", ExpenseValidator::kMaxDescriptionLength))
+        .property("amountCents", fields::amountCents("What was paid"))
+        .property("currencyCode", fields::currencyCode())
+        .property("paidByParticipantId", fields::id("Id of the participant of the trip who paid"))
+        .property("occurredAt", fields::timestamp("When it was paid"))
+        .property("shares", Schema::array(share, "Who owes what; the server computes each amountOwedCents")
+                                .minItems(1)
+                                .maxItems(ExpenseValidator::kMaxShares));
 }
 
 } // namespace tripsplit::expenses

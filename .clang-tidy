@@ -10,6 +10,7 @@
 #   cppcoreguidelines-pro-type-vararg            Drogon's logging and route macros
 #   misc-include-cleaner                         reports Drogon's umbrella headers as unused
 #   misc-multiple-inheritance                    drogon::HttpController and the test spies need it
+#   misc-no-recursion                            JSON values are trees: walking them is recursive by nature
 #   modernize-use-nodiscard                      [[nodiscard]] is added by hand where ignoring a result is a bug
 #   modernize-use-trailing-return-type           the project writes return types in front
 #   readability-identifier-length                short names such as `id` and `it` are clear in context
@@ -30,6 +31,7 @@ Checks: >
   -cppcoreguidelines-pro-type-vararg,
   -misc-include-cleaner,
   -misc-multiple-inheritance,
+  -misc-no-recursion,
   -misc-non-private-member-variables-in-classes,
   -modernize-use-nodiscard,
   -modernize-use-trailing-return-type,

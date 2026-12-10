@@ -67,4 +67,43 @@ drogon::Task<drogon::HttpResponsePtr> ParticipantsController::remove(drogon::Htt
     co_return api::makeNoContentResponse();
 }
 
+api::openapi::Tag ParticipantsController::documentation() {
+    using api::openapi::Operation;
+    using api::openapi::Schema;
+    const std::string participants = "/api/v1/trips/{tripId}/participants";
+    const std::string participant = participants + "/{participantId}";
+
+    return {
+        .name = "Participants",
+        .description = "The people who take part in a trip and share its expenses",
+        .operations =
+            {
+                Operation::get("listParticipants", participants, "List the participants of a trip")
+                    .returnsPage<ParticipantDto>("participants", "Participants, newest first")
+                    .fails({drogon::k404NotFound}),
+                Operation::post("createParticipant", participants, "Add a participant to a trip")
+                    .body<ParticipantDto>()
+                    .returns<ParticipantDto>(drogon::k201Created, "The new participant")
+                    .versioned()
+                    .idempotent()
+                    .fails({drogon::k404NotFound, drogon::k409Conflict}),
+                Operation::get("getParticipant", participant, "Get a participant")
+                    .returns<ParticipantDto>(drogon::k200OK, "The participant")
+                    .versioned()
+                    .fails({drogon::k404NotFound}),
+                Operation::put("updateParticipant", participant, "Replace a participant")
+                    .body<ParticipantDto>()
+                    .returns<ParticipantDto>(drogon::k200OK, "The participant as it is now")
+                    .versioned()
+                    .conditional()
+                    .fails({drogon::k404NotFound, drogon::k409Conflict}),
+                Operation::del("deleteParticipant", participant, "Remove a participant from a trip")
+                    .describe("Fails with 409 while an expense or a settlement of the trip names the participant.")
+                    .returnsNothing("Removed")
+                    .conditional()
+                    .fails({drogon::k404NotFound, drogon::k409Conflict}),
+            },
+    };
+}
+
 } // namespace tripsplit::participants

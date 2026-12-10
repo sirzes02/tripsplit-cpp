@@ -1,7 +1,6 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
-#include <memory>
 
 #include <drogon/drogon.h>
 #include <trantor/utils/Logger.h>
@@ -9,6 +8,7 @@
 #include "api/ErrorResponses.h"
 #include "api/ExceptionHandler.h"
 #include "api/logging/RequestLogging.h"
+#include "app/ApiControllers.h"
 #include "app/AppConfig.h"
 #include "app/AppDependencies.h"
 #include "app/ProjectDirectory.h"
@@ -51,20 +51,26 @@ int runServer() {
     }
 
     const tripsplit::app::AppDependencies dependencies;
-    drogon::app().registerController(
-        std::make_shared<tripsplit::health::HealthController>(dependencies.checkReadinessUseCase()));
+    tripsplit::app::ApiControllers controllers;
 
-    drogon::app().registerController(std::make_shared<tripsplit::trips::TripsController>(
-        dependencies.tripUseCases(), dependencies.idempotentRequests()));
+    controllers.add<tripsplit::trips::TripsController>(dependencies.tripUseCases(), dependencies.idempotentRequests());
+    controllers.add<tripsplit::participants::ParticipantsController>(dependencies.participantUseCases(),
+                                                                     dependencies.idempotentRequests());
+    controllers.add<tripsplit::expenses::ExpensesController>(dependencies.expenseUseCases(),
+                                                             dependencies.idempotentRequests());
+    controllers.add<tripsplit::settlements::SettlementsController>(dependencies.settlementUseCases(),
+                                                                   dependencies.idempotentRequests());
+    controllers.add<tripsplit::health::HealthController>(dependencies.checkReadinessUseCase());
 
-    drogon::app().registerController(std::make_shared<tripsplit::participants::ParticipantsController>(
-        dependencies.participantUseCases(), dependencies.idempotentRequests()));
-
-    drogon::app().registerController(std::make_shared<tripsplit::expenses::ExpensesController>(
-        dependencies.expenseUseCases(), dependencies.idempotentRequests()));
-
-    drogon::app().registerController(std::make_shared<tripsplit::settlements::SettlementsController>(
-        dependencies.settlementUseCases(), dependencies.idempotentRequests()));
+    // The OpenAPI document must describe exactly the registered routes: a route without its Operation (or the other
+    // way round) stops the server here, so the document cannot fall behind the code (docs/adr/0014)
+    const auto problems = controllers.addDocs();
+    for (const auto& problem : problems) {
+        LOG_FATAL << "OpenAPI: " << problem;
+    }
+    if (!problems.empty()) {
+        return 1;
+    }
 
     drogon::app().setExceptionHandler(tripsplit::api::handleException);
     tripsplit::api::registerErrorResponses();

@@ -6,6 +6,7 @@
 #include <drogon/HttpController.h>
 
 #include "api/idempotency/IdempotentRequests.h"
+#include "api/openapi/Operation.h"
 #include "features/participants/domain/usecases/ParticipantUseCases.h"
 
 namespace tripsplit::participants {
@@ -23,6 +24,9 @@ public:
     ADD_METHOD_TO(ParticipantsController::remove, "/api/v1/trips/{tripId}/participants/{participantId}",
                   drogon::Delete);
     METHOD_LIST_END
+
+    // The OpenAPI description of the routes above (docs/openapi.json); keep it next to METHOD_LIST
+    [[nodiscard]] static api::openapi::Tag documentation();
 
     drogon::Task<drogon::HttpResponsePtr> list(drogon::HttpRequestPtr request, std::string tripId) const;
     drogon::Task<drogon::HttpResponsePtr> create(drogon::HttpRequestPtr request, std::string tripId) const;

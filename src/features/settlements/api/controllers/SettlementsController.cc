@@ -67,4 +67,42 @@ drogon::Task<drogon::HttpResponsePtr> SettlementsController::remove(drogon::Http
     co_return api::makeNoContentResponse();
 }
 
+api::openapi::Tag SettlementsController::documentation() {
+    using api::openapi::Operation;
+    using api::openapi::Schema;
+    const std::string settlements = "/api/v1/trips/{tripId}/settlements";
+    const std::string settlement = settlements + "/{settlementId}";
+
+    return {
+        .name = "Settlements",
+        .description = "Payments between participants to settle what they owe each other",
+        .operations =
+            {
+                Operation::get("listSettlements", settlements, "List the settlements of a trip")
+                    .returnsPage<SettlementDto>("settlements", "Settlements, newest first")
+                    .fails({drogon::k404NotFound}),
+                Operation::post("createSettlement", settlements, "Record a settlement")
+                    .body<SettlementDto>()
+                    .returns<SettlementDto>(drogon::k201Created, "The new settlement")
+                    .versioned()
+                    .idempotent()
+                    .fails({drogon::k404NotFound}),
+                Operation::get("getSettlement", settlement, "Get a settlement")
+                    .returns<SettlementDto>(drogon::k200OK, "The settlement")
+                    .versioned()
+                    .fails({drogon::k404NotFound}),
+                Operation::put("updateSettlement", settlement, "Replace a settlement")
+                    .body<SettlementDto>()
+                    .returns<SettlementDto>(drogon::k200OK, "The settlement as it is now")
+                    .versioned()
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+                Operation::del("deleteSettlement", settlement, "Delete a settlement")
+                    .returnsNothing("Deleted")
+                    .conditional()
+                    .fails({drogon::k404NotFound}),
+            },
+    };
+}
+
 } // namespace tripsplit::settlements

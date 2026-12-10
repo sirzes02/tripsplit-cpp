@@ -1,0 +1,2250 @@
+{
+  "components": {
+    "headers": {
+      "ETag": {
+        "description": "The version of the resource, to send back in If-Match",
+        "schema": {
+          "example": "\"3\"",
+          "type": "string"
+        }
+      },
+      "Idempotent-Replayed": {
+        "description": "true when this is the saved response of an earlier request with the same Idempotency-Key",
+        "schema": {
+          "enum": [
+            "true"
+          ],
+          "type": "string"
+        }
+      },
+      "X-Request-Id": {
+        "description": "The id of the request in the server logs: the one sent by the client if it is valid, otherwise a new one",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "Idempotency-Key": {
+        "description": "A key you choose, such as a UUID. Retrying with the same key and body returns the first response instead of creating it again",
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false,
+        "schema": {
+          "pattern": "^[A-Za-z0-9_-]{1,255}$",
+          "type": "string"
+        }
+      },
+      "If-Match": {
+        "description": "The ETag of the version you read. The change fails with 412 if someone changed it since; without the header it always applies",
+        "in": "header",
+        "name": "If-Match",
+        "required": false,
+        "schema": {
+          "example": "\"3\"",
+          "type": "string"
+        }
+      },
+      "cursor": {
+        "description": "The nextCursor of the previous page, to get the next one",
+        "in": "query",
+        "name": "cursor",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "limit": {
+        "description": "How many items to return, 20 when it is not sent",
+        "in": "query",
+        "name": "limit",
+        "required": false,
+        "schema": {
+          "format": "int64",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The body, a query parameter or a header is not valid (validation_error), or the body is not JSON (bad_request)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The resource does not exist, or belongs to another trip (not_found)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "409": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The request conflicts with other data, such as removing a participant that expenses use (conflict), or a request with the same Idempotency-Key is still running (request_in_progress)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "412": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "If-Match does not match the current version: someone else changed it. Get it again and retry (version_conflict)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "413": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The request body is too large (payload_too_large)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "422": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The Idempotency-Key was used before with another request (idempotency_key_reused)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "Something went wrong on the server (internal_error)",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "description": "The body of every error response",
+        "properties": {
+          "error": {
+            "description": "What went wrong",
+            "properties": {
+              "code": {
+                "description": "Stable code to tell errors apart in code",
+                "enum": [
+                  "validation_error",
+                  "bad_request",
+                  "not_found",
+                  "conflict",
+                  "version_conflict",
+                  "idempotency_key_reused",
+                  "request_in_progress",
+                  "method_not_allowed",
+                  "payload_too_large",
+                  "internal_error"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "description": "Explanation for a person; may change between versions",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "Expense": {
+        "description": "Something a participant paid for the trip, split between participants",
+        "properties": {
+          "amountCents": {
+            "description": "What was paid, in cents of currencyCode (12.50 is 1250)",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was created, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "ISO 4217 currency code",
+            "example": "COP",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "description": {
+            "description": "What was paid. Spaces at both ends are removed; then it must not be blank and have at most 100 characters",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the expense",
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurredAt": {
+            "description": "When it was paid, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidByParticipantId": {
+            "description": "Id of the participant who paid",
+            "format": "uuid",
+            "type": "string"
+          },
+          "shares": {
+            "description": "Who owes what",
+            "items": {
+              "description": "The part of the expense one participant owes",
+              "properties": {
+                "amountOwedCents": {
+                  "description": "What this participant owes, in cents; the server splits amountCents so the shares add up to it exactly",
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "participantId": {
+                  "description": "Id of the participant who owes this part",
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "shareBasisPoints": {
+                  "description": "Share of the amount in basis points (2500 is 25 %)",
+                  "format": "int64",
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "participantId",
+                "shareBasisPoints",
+                "amountOwedCents"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "tripId": {
+            "description": "Id of the trip",
+            "format": "uuid",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it last changed, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Goes up by one on every change; send it back in If-Match",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tripId",
+          "description",
+          "amountCents",
+          "currencyCode",
+          "paidByParticipantId",
+          "occurredAt",
+          "shares",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ExpenseInput": {
+        "description": "A new expense, or every field of an expense when replacing it with PUT",
+        "properties": {
+          "amountCents": {
+            "description": "What was paid, in cents of currencyCode (12.50 is 1250)",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "currencyCode": {
+            "description": "ISO 4217 currency code",
+            "example": "COP",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "description": {
+            "description": "What was paid. Spaces at both ends are removed; then it must not be blank and have at most 100 characters",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "occurredAt": {
+            "description": "When it was paid, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidByParticipantId": {
+            "description": "Id of the participant of the trip who paid",
+            "format": "uuid",
+            "type": "string"
+          },
+          "shares": {
+            "description": "Who owes what; the server computes each amountOwedCents",
+            "items": {
+              "description": "The part of the expense one participant owes",
+              "properties": {
+                "participantId": {
+                  "description": "Id of a participant of the trip, at most once per expense",
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "shareBasisPoints": {
+                  "description": "Share of the amount in basis points (2500 is 25 %); the shares of an expense add up to 10000",
+                  "format": "int64",
+                  "maximum": 10000,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "participantId",
+                "shareBasisPoints"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "description",
+          "amountCents",
+          "currencyCode",
+          "paidByParticipantId",
+          "occurredAt",
+          "shares"
+        ],
+        "type": "object"
+      },
+      "Participant": {
+        "description": "A person who takes part in a trip",
+        "properties": {
+          "createdAt": {
+            "description": "When it was created, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "description": "Email address, in lowercase; null when the participant has none",
+            "format": "email",
+            "maxLength": 254,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Id of the participant",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the participant. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tripId": {
+            "description": "Id of the trip",
+            "format": "uuid",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it last changed, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Goes up by one on every change; send it back in If-Match",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tripId",
+          "name",
+          "email",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ParticipantInput": {
+        "description": "A new participant, or every field of a participant when replacing it with PUT",
+        "properties": {
+          "email": {
+            "description": "Email address, unique in the trip regardless of case; missing or null for none",
+            "format": "email",
+            "maxLength": 254,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Name of the participant. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "Settlement": {
+        "description": "A payment between two participants that settles part of what one owes the other",
+        "properties": {
+          "amountCents": {
+            "description": "What was paid, in cents of currencyCode (12.50 is 1250)",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was created, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "ISO 4217 currency code",
+            "example": "COP",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "fromParticipantId": {
+            "description": "Id of the participant who paid",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the settlement",
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "description": "A note about the payment; null when it has none",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "description": "When it was paid, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "toParticipantId": {
+            "description": "Id of the participant who received the money",
+            "format": "uuid",
+            "type": "string"
+          },
+          "tripId": {
+            "description": "Id of the trip",
+            "format": "uuid",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it last changed, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Goes up by one on every change; send it back in If-Match",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tripId",
+          "fromParticipantId",
+          "toParticipantId",
+          "amountCents",
+          "currencyCode",
+          "paidAt",
+          "note",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SettlementInput": {
+        "description": "A new settlement, or every field of a settlement when replacing it with PUT",
+        "properties": {
+          "amountCents": {
+            "description": "What was paid, in cents of currencyCode (12.50 is 1250)",
+            "format": "int64",
+            "maximum": 1000000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "currencyCode": {
+            "description": "ISO 4217 currency code",
+            "example": "COP",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "fromParticipantId": {
+            "description": "Id of the participant of the trip who paid",
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "description": "A note about the payment, at most 200 characters; missing, null or blank for none",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "description": "When it was paid, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "toParticipantId": {
+            "description": "Id of the participant of the trip who received the money; not fromParticipantId",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromParticipantId",
+          "toParticipantId",
+          "amountCents",
+          "currencyCode",
+          "paidAt"
+        ],
+        "type": "object"
+      },
+      "Trip": {
+        "description": "A trip",
+        "properties": {
+          "createdAt": {
+            "description": "When it was created, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "destination": {
+            "description": "Where the trip goes. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "endDate": {
+            "description": "Last day of the trip, on or after startDate",
+            "example": "2027-01-12",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the trip",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the trip. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startDate": {
+            "description": "First day of the trip",
+            "example": "2027-01-12",
+            "format": "date",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When it last changed, in UTC",
+            "example": "2027-01-12T18:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "description": "Goes up by one on every change; send it back in If-Match",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "destination",
+          "startDate",
+          "endDate",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TripInput": {
+        "description": "A new trip, or every field of a trip when replacing it with PUT",
+        "properties": {
+          "destination": {
+            "description": "Where the trip goes. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "endDate": {
+            "description": "Last day of the trip, on or after startDate",
+            "example": "2027-01-12",
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the trip. Spaces at both ends are removed; then it must not be blank and have at most 64 characters",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startDate": {
+            "description": "First day of the trip",
+            "example": "2027-01-12",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "destination",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Split the expenses of a trip between its participants. Conventions (pagination, ETag and If-Match, Idempotency-Key, errors, money in cents) are explained in the README. This document is generated from the code: do not edit docs/openapi.json by hand (docs/adr/0014).",
+    "title": "TripSplit API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/trips": {
+      "get": {
+        "operationId": "listTrips",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "One page of the list",
+                  "properties": {
+                    "nextCursor": {
+                      "description": "Pass it as cursor to get the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "trips": {
+                      "description": "The items of this page",
+                      "items": {
+                        "$ref": "#/components/schemas/Trip"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "trips",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Trips, newest first",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "List trips",
+        "tags": [
+          "Trips"
+        ]
+      },
+      "post": {
+        "operationId": "createTrip",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "The new trip",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Create a trip",
+        "tags": [
+          "Trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}": {
+      "delete": {
+        "description": "Also deletes its participants, expenses and settlements.",
+        "operationId": "deleteTrip",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Delete a trip",
+        "tags": [
+          "Trips"
+        ]
+      },
+      "get": {
+        "operationId": "getTrip",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "The trip",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Get a trip",
+        "tags": [
+          "Trips"
+        ]
+      },
+      "put": {
+        "operationId": "updateTrip",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trip"
+                }
+              }
+            },
+            "description": "The trip as it is now",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Replace a trip",
+        "tags": [
+          "Trips"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/expenses": {
+      "get": {
+        "operationId": "listExpenses",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "One page of the list",
+                  "properties": {
+                    "expenses": {
+                      "description": "The items of this page",
+                      "items": {
+                        "$ref": "#/components/schemas/Expense"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "Pass it as cursor to get the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "expenses",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Expenses, newest first",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "List the expenses of a trip",
+        "tags": [
+          "Expenses"
+        ]
+      },
+      "post": {
+        "operationId": "createExpense",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": "The new expense",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Record an expense",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/expenses/{expenseId}": {
+      "delete": {
+        "operationId": "deleteExpense",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the expense",
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Delete an expense",
+        "tags": [
+          "Expenses"
+        ]
+      },
+      "get": {
+        "operationId": "getExpense",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the expense",
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": "The expense",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Get an expense",
+        "tags": [
+          "Expenses"
+        ]
+      },
+      "put": {
+        "operationId": "updateExpense",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the expense",
+            "in": "path",
+            "name": "expenseId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            },
+            "description": "The expense as it is now",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Replace an expense",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/participants": {
+      "get": {
+        "operationId": "listParticipants",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "One page of the list",
+                  "properties": {
+                    "nextCursor": {
+                      "description": "Pass it as cursor to get the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "participants": {
+                      "description": "The items of this page",
+                      "items": {
+                        "$ref": "#/components/schemas/Participant"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "participants",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Participants, newest first",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "List the participants of a trip",
+        "tags": [
+          "Participants"
+        ]
+      },
+      "post": {
+        "operationId": "createParticipant",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParticipantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Participant"
+                }
+              }
+            },
+            "description": "The new participant",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Add a participant to a trip",
+        "tags": [
+          "Participants"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/participants/{participantId}": {
+      "delete": {
+        "description": "Fails with 409 while an expense or a settlement of the trip names the participant.",
+        "operationId": "deleteParticipant",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the participant",
+            "in": "path",
+            "name": "participantId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Remove a participant from a trip",
+        "tags": [
+          "Participants"
+        ]
+      },
+      "get": {
+        "operationId": "getParticipant",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the participant",
+            "in": "path",
+            "name": "participantId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Participant"
+                }
+              }
+            },
+            "description": "The participant",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Get a participant",
+        "tags": [
+          "Participants"
+        ]
+      },
+      "put": {
+        "operationId": "updateParticipant",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the participant",
+            "in": "path",
+            "name": "participantId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParticipantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Participant"
+                }
+              }
+            },
+            "description": "The participant as it is now",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Replace a participant",
+        "tags": [
+          "Participants"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/settlements": {
+      "get": {
+        "operationId": "listSettlements",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "One page of the list",
+                  "properties": {
+                    "nextCursor": {
+                      "description": "Pass it as cursor to get the next page; null on the last page",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "settlements": {
+                      "description": "The items of this page",
+                      "items": {
+                        "$ref": "#/components/schemas/Settlement"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "settlements",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Settlements, newest first",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "List the settlements of a trip",
+        "tags": [
+          "Settlements"
+        ]
+      },
+      "post": {
+        "operationId": "createSettlement",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            },
+            "description": "The new settlement",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Record a settlement",
+        "tags": [
+          "Settlements"
+        ]
+      }
+    },
+    "/api/v1/trips/{tripId}/settlements/{settlementId}": {
+      "delete": {
+        "operationId": "deleteSettlement",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the settlement",
+            "in": "path",
+            "name": "settlementId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Delete a settlement",
+        "tags": [
+          "Settlements"
+        ]
+      },
+      "get": {
+        "operationId": "getSettlement",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the settlement",
+            "in": "path",
+            "name": "settlementId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            },
+            "description": "The settlement",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Get a settlement",
+        "tags": [
+          "Settlements"
+        ]
+      },
+      "put": {
+        "operationId": "updateSettlement",
+        "parameters": [
+          {
+            "description": "Id of the trip",
+            "in": "path",
+            "name": "tripId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Id of the settlement",
+            "in": "path",
+            "name": "settlementId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/If-Match"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlementInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            },
+            "description": "The settlement as it is now",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "412": {
+            "$ref": "#/components/responses/412"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Replace a settlement",
+        "tags": [
+          "Settlements"
+        ]
+      }
+    },
+    "/docs": {
+      "get": {
+        "description": "A page to browse this document and try the requests.",
+        "operationId": "getDocsPage",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "description": "HTML",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An HTML page",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "API reference page",
+        "tags": [
+          "Docs"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "The process is up and answering. It does not touch the database.",
+        "operationId": "getLiveness",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The running server",
+                  "properties": {
+                    "commit": {
+                      "description": "Short git hash the server was built from",
+                      "type": "string"
+                    },
+                    "service": {
+                      "description": "Name of the service",
+                      "enum": [
+                        "tripsplit"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "Always ok",
+                      "enum": [
+                        "ok"
+                      ],
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "Version of the server",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "service",
+                    "version",
+                    "commit"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The server is up",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "Liveness",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Whether the server can serve requests",
+                  "properties": {
+                    "checks": {
+                      "description": "Each dependency the server needs",
+                      "properties": {
+                        "database": {
+                          "description": "The SQLite database answers a query",
+                          "enum": [
+                            "ok",
+                            "failing"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "database"
+                      ],
+                      "type": "object"
+                    },
+                    "status": {
+                      "description": "ready when every check is ok",
+                      "enum": [
+                        "ready",
+                        "not_ready"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "checks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Every dependency is available",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Whether the server can serve requests",
+                  "properties": {
+                    "checks": {
+                      "description": "Each dependency the server needs",
+                      "properties": {
+                        "database": {
+                          "description": "The SQLite database answers a query",
+                          "enum": [
+                            "ok",
+                            "failing"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "database"
+                      ],
+                      "type": "object"
+                    },
+                    "status": {
+                      "description": "ready when every check is ok",
+                      "enum": [
+                        "ready",
+                        "not_ready"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "checks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A dependency is failing; see checks",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          }
+        },
+        "summary": "Readiness",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "description": "This document, OpenAPI 3.1. docs/openapi.json in the repository has the same content.",
+        "operationId": "getOpenApiDocument",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "An OpenAPI 3.1 document",
+                  "properties": {},
+                  "required": [],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The OpenAPI document",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "summary": "OpenAPI document",
+        "tags": [
+          "Docs"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "description": "A trip groups its participants, expenses and settlements",
+      "name": "Trips"
+    },
+    {
+      "description": "The people who take part in a trip and share its expenses",
+      "name": "Participants"
+    },
+    {
+      "description": "What participants paid for the trip, and how it is split between them",
+      "name": "Expenses"
+    },
+    {
+      "description": "Payments between participants to settle what they owe each other",
+      "name": "Settlements"
+    },
+    {
+      "description": "For load balancers and orchestrators: is the server up, and can it serve requests",
+      "name": "Health"
+    },
+    {
+      "description": "This description of the API",
+      "name": "Docs"
+    }
+  ]
+}

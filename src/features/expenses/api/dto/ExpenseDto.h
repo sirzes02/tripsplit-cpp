@@ -2,6 +2,7 @@
 
 #include <json/value.h>
 
+#include "api/openapi/Schema.h"
 #include "features/expenses/domain/models/Expense.h"
 #include "features/expenses/domain/models/NewExpense.h"
 
@@ -13,6 +14,12 @@ struct ExpenseDto {
     // computes it).
     [[nodiscard]] static NewExpense fromJson(const Json::Value& json);
     [[nodiscard]] static Json::Value toJson(const Expense& expense);
+
+    // OpenAPI schemas of the bodies (docs/openapi.json, api::openapi::DocumentedInputDto): Expense is what toJson
+    // writes, ExpenseInput what fromJson reads. ExpenseDtoTest checks them against both.
+    static constexpr auto kSchemaName = "Expense";
+    [[nodiscard]] static api::openapi::Schema schema();
+    [[nodiscard]] static api::openapi::Schema inputSchema();
 };
 
 } // namespace tripsplit::expenses

@@ -29,6 +29,12 @@ if(HURL_EXECUTABLE)
 
     file(GLOB_RECURSE HURL_FILES CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/hurl ${PROJECT_SOURCE_DIR}/hurl/*.hurl)
 
+    # docs/openapi.json must be what the server generates (docs/adr/0014): ./scripts/openapi.sh updates it
+    add_test(NAME api/openapi_up_to_date
+             COMMAND ${PROJECT_SOURCE_DIR}/scripts/openapi.sh --check --host http://localhost:${TRIPSPLIT_API_TEST_PORT})
+    set_tests_properties(api/openapi_up_to_date PROPERTIES FIXTURES_REQUIRED api_server RESOURCE_LOCK api_server
+                                                           LABELS api)
+
     foreach(HURL_FILE IN LISTS HURL_FILES)
         string(REGEX REPLACE "\\.hurl$" "" TEST_NAME "api/${HURL_FILE}")
         add_test(NAME ${TEST_NAME}
