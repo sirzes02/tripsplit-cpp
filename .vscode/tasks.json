@@ -10,7 +10,7 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Unit and integration tests",
+            "label": "All tests (ctest)",
             "type": "shell",
             "command": "ctest --preset dev --output-on-failure",
             "dependsOn": "Build (dev)",

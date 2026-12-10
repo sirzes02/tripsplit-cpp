@@ -28,7 +28,11 @@ VS Code suggests its extensions when you open the project folder (`.vscode/exten
 - **CMake Tools** and **EditorConfig**.
 
 `Cmd+Shift+B` builds the `dev` preset, and Terminal > Run Task runs the tests, the API tests, the server, the formatter
-and clang-tidy (`.vscode/tasks.json`).
+and clang-tidy (`.vscode/tasks.json`). The Testing tab (CMake Tools) lists every test, the API tests included as
+`api/<feature>/<file>`, and runs any of them on its own.
+
+To see why an API test failed on the server side, read `build/dev/api-test/server.log`, or run the file with
+`./scripts/api-test.sh hurl/<feature>/<file>.hurl`, which prints the server log when it fails.
 
 `.editorconfig` sets UTF-8, LF line endings, a final newline and the indentation of the files clang-format does not
 handle (4 spaces; 2 in YAML). CLion and most other editors read it on their own.
@@ -40,8 +44,7 @@ CI runs these on every pull request; running them first saves a round trip:
 ```sh
 ./scripts/format.sh --check    # formatting (the pre-commit hook formats staged files already)
 ./scripts/tidy.sh              # static analysis
-ctest --preset dev             # unit and integration tests
-./scripts/api-test.sh          # API tests
+ctest --preset dev             # unit, integration and API tests (hurl/)
 ```
 
 CI runs the tests and API tests with the `sanitize` preset (ASan + UBSan) and with coverage, which fails below the

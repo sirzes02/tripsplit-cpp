@@ -1,4 +1,5 @@
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 
@@ -10,6 +11,7 @@
 #include "api/logging/RequestLogging.h"
 #include "app/AppConfig.h"
 #include "app/AppDependencies.h"
+#include "app/ProjectDirectory.h"
 #include "features/expenses/api/controllers/ExpensesController.h"
 #include "features/health/api/controllers/HealthController.h"
 #include "features/participants/api/controllers/ParticipantsController.h"
@@ -22,8 +24,23 @@ namespace {
 constexpr auto kConfigPath = "config.json";
 constexpr auto kMigrationsDirectory = "db/migrations";
 
+// Development builds started from build/<preset>/ (an IDE's run button) move to the project folder first
+void moveToProjectDirectory() {
+#ifdef TRIPSPLIT_PROJECT_DIR
+    const auto directory =
+        tripsplit::app::projectDirectoryToUse(std::filesystem::current_path(), kConfigPath, TRIPSPLIT_PROJECT_DIR);
+
+    if (directory) {
+        LOG_INFO << "No " << kConfigPath << " in " << std::filesystem::current_path().string()
+                 << ": running from the project folder " << directory->string();
+        std::filesystem::current_path(*directory);
+    }
+#endif
+}
+
 int runServer() {
     try {
+        moveToProjectDirectory();
         const auto config = tripsplit::app::AppConfig::load(kConfigPath);
         drogon::app().loadConfigJson(config.drogonConfig());
 

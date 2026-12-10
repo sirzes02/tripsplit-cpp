@@ -41,6 +41,10 @@ cmake --build --preset dev
 ./build/dev/tripsplit
 ```
 
+Development builds also know where the project is: started from another folder, such as `build/dev/` by an IDE's run
+button, the server moves to the project folder and says so in its first log line. Release builds run from the folder
+they are started in, with its own `config.json`.
+
 The build is defined by presets in `CMakePresets.json` (CMake ≥ 3.25). Each one builds in its own `build/<preset>/`
 folder:
 
@@ -234,9 +238,11 @@ cmake --build --preset dev
 ctest --preset dev
 ```
 
-`ctest` runs each `DROGON_TEST` as its own test and shows the output of the ones that fail. To run them all in one
-process, or only some, call the binary directly: `./build/dev/test/tripsplit_test` or
-`./build/dev/test/tripsplit_test -r TripValidatorRejectsBlankName`.
+`ctest` runs each `DROGON_TEST` as its own test, and each `hurl/**/*.hurl` file as an API test (`api/trips/crud`, ...),
+and shows the output of the ones that fail. They also show up in the Testing tab of VS Code (CMake Tools). Run only some
+with `ctest --preset dev -R <regex>`, only the API tests with `-L api`, or everything else with `-LE api`; add
+`--parallel 8` to use more cores. To run the C++ tests in one process, call the binary directly:
+`./build/dev/test/tripsplit_test` or `./build/dev/test/tripsplit_test -r TripValidatorRejectsBlankName`.
 
 Tests use the Drogon test framework (`DROGON_TEST`). There are two kinds:
 
@@ -402,9 +408,13 @@ Open the `.hurl` files for the exact request bodies and responses.
 ./scripts/api-test.sh hurl/trips/crud.hurl     # only some files
 ```
 
-The script builds the `dev` preset, starts its own server on port 5556 with an empty temporary database, runs Hurl and
-stops the server; if a test fails, it prints the server log. CI runs it too (`--preset sanitize` for the sanitizer
-job). It does not touch your development server or its data.
+The script builds the `dev` preset, starts its own server on port 5556 with an empty temporary database
+(`scripts/api-server.sh`), runs Hurl and stops the server; if a test fails, it prints the server log. It does not touch
+your development server or its data.
+
+`ctest` runs the same files, one test per file, against a server it starts and stops itself (a CTest fixture) on port
+5558 (`-DTRIPSPLIT_API_TEST_PORT=...`) with an empty database in `build/<preset>/api-test/`; its log stays in
+`build/<preset>/api-test/server.log`. CI runs them that way. A new `.hurl` file shows up after `cmake --preset dev`.
 
 To send requests to the server you started yourself (`./build/dev/tripsplit`, port 5555):
 

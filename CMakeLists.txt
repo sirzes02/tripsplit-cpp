@@ -80,5 +80,11 @@ add_executable(${PROJECT_NAME} main.cc)
 target_link_libraries(${PROJECT_NAME} PRIVATE tripsplit_core)
 target_compile_options(${PROJECT_NAME} PRIVATE ${TRIPSPLIT_WARNING_FLAGS})
 
+# Development builds know where the project is, so the server finds config.json, db/ and data/ even when an IDE starts
+# it from build/<preset>/ (app/ProjectDirectory.h). Release builds do not: they run from the folder they are deployed to.
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE TRIPSPLIT_PROJECT_DIR="${PROJECT_SOURCE_DIR}")
+endif()
+
 enable_testing()
 add_subdirectory(test)

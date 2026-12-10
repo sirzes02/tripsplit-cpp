@@ -13,6 +13,7 @@
 
 #include "shared/db/SqliteMigrator.h"
 #include "shared/db/SqlitePragmas.h"
+#include "support/TempPath.h"
 #include "support/TestDatabase.h"
 
 namespace {
@@ -22,9 +23,7 @@ int runTests(int argc, char** argv) {
 
     // Integration tests run against a real SQLite file with the real migrations. Drogon only accepts new DB clients
     // before app().run(), so it is created and registered here.
-    const auto databasePath =
-        std::filesystem::temp_directory_path() /
-        ("tripsplit-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".db");
+    const auto databasePath = tripsplit::testsupport::uniqueTempPath("tripsplit-test-", ".db");
     tripsplit::shared::SqliteMigrator(databasePath, TRIPSPLIT_MIGRATIONS_DIR).migrate();
     app().addDbClient(orm::Sqlite3Config{
         .connectionNumber = 1,

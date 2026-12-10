@@ -20,6 +20,7 @@
 - Use coroutines for async work (`drogon::Task<>`, `co_await`, `CoroMapper`). No new callback-style handlers and no synchronous DB calls on the event loop.
 - Domain errors are typed (`NotFoundError`, `ValidationError`, ...) and are translated to HTTP status codes in one place: the `kStatusByCode` table in `src/api/ExceptionHandler.cc`. A new `DomainError` subclass gets its `code` added there (a code missing from the table is answered as a 500). Never leak database error messages to clients.
 - Secrets come from environment variables, never from committed config.
+- The server reads `config.json`, `db/migrations/` and `data/` relative to the folder it runs from. Non-Release builds get `TRIPSPLIT_PROJECT_DIR` and move there when the current folder has no `config.json` (`src/app/ProjectDirectory.h`); never make a Release build depend on the source tree.
 - `config.json` holds development defaults; `AppConfig` (`src/app/`) overrides them with `TRIPSPLIT_*` environment variables and validates them. New runtime settings follow the same pattern and are listed in the README.
 
 ## C++ style
@@ -47,6 +48,7 @@
 - The Drogon test framework has no `CHECK_FALSE`: write `CHECK(!...)`.
 - DTOs and shared helpers (dates, text) have plain unit tests. Coverage: `./scripts/coverage.sh`.
 - Do not build or run tests unless explicitly asked; when finishing a change, list the relevant tests.
+- Tests run in parallel processes (`ctest --parallel`): temporary files and folders get their names from `testsupport::uniqueTempPath` (`test/support/TempPath.h`), never from a clock alone.
 - Do not modify unrelated files.
 - `DROGON_TEST` cases must be at global scope, never inside a namespace (Drogon finds them by class name). Helpers go in an anonymous namespace above them.
 
@@ -83,9 +85,9 @@
 
 - New clone: `./scripts/setup.sh` (Brewfile tools, clang-tidy, git hooks, build, tests). A new tool goes in the `Brewfile`, which CI installs too (`.github/actions/setup`); never `brew install` it only in a workflow.
 - Presets in `CMakePresets.json` (`dev`, `sanitize`, `coverage`, `release`), each in `build/<preset>/`. Configure: `cmake --preset dev` · Build: `cmake --build --preset dev` · Tests: `ctest --preset dev` (or `./build/dev/test/tripsplit_test`)
-- Test files are found by a glob at configure time: after adding one, run `cmake --preset dev` again or `ctest` will not list its tests.
+- Test files are found by a glob at configure time: after adding one, run `cmake --preset dev` again or `ctest` will not list its tests. The same goes for `.hurl` files, which `ctest` runs as API tests (label `api`, `test/CMakeLists.txt`) against a server the `api_server` fixture starts (`scripts/api-server.sh`).
 - New build variants go in `CMakePresets.json`, not as ad-hoc `cmake -S . -B ...` commands in scripts or CI.
-- API tests: `./scripts/api-test.sh` (own server on a temporary database; `--preset`, `--port`, or some `.hurl` files). Against a running server: `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`.
+- API tests: `ctest --preset dev -L api`, or `./scripts/api-test.sh` (own server on a temporary database, prints its log on failure; `--preset`, `--port`, or some `.hurl` files). Against a running server: `hurl --test --variables-file hurl/local.env --glob "hurl/**/*.hurl"`.
 - Format: `./scripts/format.sh` · Check only (CI): `./scripts/format.sh --check`.
 - Static analysis: `./scripts/tidy.sh` (clang-tidy 22, `.clang-tidy`); CI fails on any finding. Fix the code; disable a check only in `.clang-tidy` with its reason, and silence a single line only with `// NOLINTNEXTLINE(check-name): reason`.
 - CI (`.github/workflows/tests.yml`) has three jobs, each building with `-DTRIPSPLIT_WARNINGS_AS_ERRORS=ON`: `lint` (`./scripts/format.sh --check` and `./scripts/tidy.sh`, no build), `sanitize` (ASan + UBSan: unit tests and `./scripts/api-test.sh`) and `coverage`. Do not add a job that runs the same tests in another build without a reason of its own. Changes that only touch `*.md`, `docs/` or `LICENSE` skip CI. CI installs the `Brewfile` through the local composite action `.github/actions/setup` (caches the downloads, skips `brew update`); a new local action also gets its folder in `.github/dependabot.yml`. The Coverage job fails below `MIN_LINE_COVERAGE` (`scripts/coverage.sh`): add tests instead of lowering it. Dependabot updates the GitHub Actions monthly (`.github/dependabot.yml`); pin new actions to a major version (`@v4`).

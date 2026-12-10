@@ -78,12 +78,13 @@ jobs:
       - name: Build
         run: cmake --build --preset sanitize
 
+      # The unit and integration tests and the API tests (hurl/, against a server ctest starts with a temporary database)
       - name: Run tests
-        run: ctest --preset sanitize
+        run: ctest --preset sanitize --parallel 4
 
-      # Starts its own server on a temporary database and prints the server log if a test fails
-      - name: Run API tests
-        run: ./scripts/api-test.sh --preset sanitize
+      - name: Show the API test server log
+        if: failure()
+        run: cat build/sanitize/api-test/server.log || true
 
   coverage:
     name: Coverage

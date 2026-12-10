@@ -14,6 +14,7 @@
 #include <json/value.h>
 
 #include "shared/db/SqlitePragmas.h"
+#include "support/TempPath.h"
 
 namespace {
 
@@ -24,9 +25,7 @@ using tripsplit::shared::sqliteConnectionPragmas;
 
 // A temporary config file, deleted when the test ends.
 struct TempConfigFile {
-    std::filesystem::path path =
-        std::filesystem::temp_directory_path() /
-        ("tripsplit-config-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
+    std::filesystem::path path = tripsplit::testsupport::uniqueTempPath("tripsplit-config-", ".json");
 
     explicit TempConfigFile(const std::string& content) { std::ofstream(path) << content; }
     ~TempConfigFile() { std::filesystem::remove(path); }

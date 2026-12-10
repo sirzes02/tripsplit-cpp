@@ -8,15 +8,15 @@
 
 #include <drogon/drogon_test.h>
 
+#include "support/TempPath.h"
+
 namespace {
 
 using tripsplit::shared::SqliteMigrator;
 
 // A temporary folder with a database path and a migrations directory, deleted when the test ends.
 struct TempWorkspace {
-    std::filesystem::path root =
-        std::filesystem::temp_directory_path() /
-        ("tripsplit-migrator-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::path root = tripsplit::testsupport::uniqueTempPath("tripsplit-migrator-");
     std::filesystem::path databasePath = root / "data" / "test.db";
     std::filesystem::path migrationsDirectory = root / "migrations";
 
